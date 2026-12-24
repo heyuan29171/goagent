@@ -65,7 +65,7 @@ function card(id,verb,owned){
   if(b.title)b.innerHTML+="<small>"+b.title+"</small>";
   if(id==="auto"&&owned)b.textContent=g.enabled?"\u2713 \u5df2\u5f00\u542f":"\u5df2\u8d2d\u4e70";
 }
-// Only keep transactions in (now - 5s, now]. Saved balances aren't income.
+// Only earnings and Token purchases affect the rolling five-second wage.
 const recent=[];
 function changeCash(amount){
   g.cash+=amount;
@@ -194,7 +194,7 @@ for(const id of ["plugin","ai","agent","auto","pack"]){
     if(!unlocked(id)||g.cash<price(id))return;
     if(id==="pack")pack();
     else{
-      changeCash(-price(id));
+      g.cash-=price(id);
       if(id==="plugin")g.level++;
       else g[id]=true;
     }

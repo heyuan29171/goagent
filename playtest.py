@@ -36,15 +36,20 @@ with sync_playwright() as w:
  p.clock.fast_forward(5100)
  assert p.inner_text("#profit")=="0.0"
  click("plugin");check(0)
- assert p.inner_text("#profit")=="-2.0"
+ assert p.inner_text("#profit")=="0.0"
  click("code",15);click("plugin");check(0)
+ assert p.inner_text("#profit")=="+6.0"
  click("code",30);click("ai");check(0)
  click("code",60);click("agent");check(0)
+ assert p.inner_text("#profit")=="+72.0"
  click("code",3);click("pack");check(2,10)
  p.clock.fast_forward(10000);check(92)
  assert p.inner_text("#profit")=="+9.0"
- click("pack");p.clock.fast_forward(2000);check(100,8)
+ click("pack")
+ assert p.inner_text("#profit")=="+7.0"
+ p.clock.fast_forward(2000);check(100,8)
  click("auto");click("enabled");check(0,8)
+ assert p.inner_text("#profit")=="+7.0"
  p.clock.fast_forward(8000);check(62,10)
  assert p.inner_text("#profit")=="+7.0"
  p.reload();check(62,10)
@@ -57,7 +62,9 @@ with sync_playwright() as w:
  p.reload();check(142,10)
  click("shopTab");click("plugin");check(52,10);click("labTab")
  p.clock.fast_forward(15000)
+ wage=p.inner_text("#profit")
  click("acquire")
+ assert p.inner_text("#profit")==wage
  for i in range(1,10):
   assert p.evaluate("g.tier")==i
   click("acquire")

@@ -100,7 +100,7 @@ function bindLab(){
       notify("\u5c0f\u9547\u4e0a\u7ebf\u5566\uff01");
     }else{
       if(g.cash<fee(g.tier))return;
-      changeCash(-fee(g.tier));
+      g.cash-=fee(g.tier);
       g.tier++;
       g.done=g.charge=0;
       notify(projects[g.tier][1]+" \u52a0\u5165\u4e86\u5c0f\u5c4b\uff01");
