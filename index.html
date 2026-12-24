@@ -63,15 +63,16 @@
 </details>
 </div></div>
 </div>
-<nav id="views" hidden><button id="agentsTab">Agent</button><button id="fuelTab">Token 产线</button><button id="shopTab">插件</button></nav>
+<nav id="views" hidden><button id="agentsTab">Agent</button><button id="fuelTab">Token 来源</button><button id="shopTab">插件</button></nav>
 <div class="panel mint" id="agents" hidden>
 <h2>升级 Agent <label><input id="bulk" type="checkbox">最多升 10 级</label></h2>
 <p class="guide" id="capacity"></p>
 <div id="roster"></div>
 </div>
 <div id="fuel" class="panel mint" hidden>
-<h2>Token 产线 <em id="factoryLevel"></em></h2>
-<article><svg><use href="#chip"/></svg><div><h3 id="factoryInfo"></h3><p id="balance"></p></div><button id="factory"></button></article>
+<h2>Token 来源 <em id="factoryLevel"></em></h2>
+<p class="guide" id="balance"></p>
+<div id="sources"></div>
 <article><div><h3>手动补货</h3><p>一次买 10 Token，用完就停。</p></div><button id="pack"></button></article>
 <article><div><h3 id="techLevel"></h3><p>用自产库存研发。基础收入翻倍，DPS 增加初始值的 20%。</p></div><button id="train"></button></article>
 <p id="researchInfo" class="guide"></p>
@@ -109,6 +110,7 @@
 </dialog>
 <script src="lab.js"></script>
 <script src="team.js"></script>
+<script src="tokens.js"></script>
 <script src="away.js"></script>
 <script src="runner.js"></script>
 <script src="game.js"></script>

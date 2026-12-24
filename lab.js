@@ -83,6 +83,8 @@ function bindLab(){
     advance(10*live.work);
     const reward=10*(live.pay-live.people);
     changeCash(reward);
+    const recovered=earnTokens(800*g.recycle);
+    if(recovered)float("+"+recovered+" T",50,50);
 
     notify("\u5e76\u884c\u7f16\u8bd1\u5b8c\u6210 +"+reward+" \u5143");
     draw();

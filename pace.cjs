@@ -15,17 +15,30 @@ const context = vm.createContext({
   setTimeout(){},clearTimeout(){},setInterval(){},
   localStorage:{getItem(){return null},setItem(){}}
 });
-for(const file of ['lab.js','team.js','away.js','runner.js','game.js'])
+for(const file of ['lab.js','team.js','tokens.js','away.js','runner.js','game.js'])
   vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),context);
 const {tick,draw,fee,net,state} = vm.runInContext(`({
   tick,draw,fee,net,state:()=>g={...initial,level:2,ai:true,agent:true,worked:12,
     tokens:0,rank0:1,factory:1,reduced:true}
 })`,context);
 let opening=0;
+const {sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources}=vm.runInContext(
+  '({sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources})',context);
+function improveSupply(g){
+  const options=sources.filter(s=>!s.event&&availableSource(s)&&sourceRate(s)&&g[s.id]<4);
+  options.sort((a,b)=>sourcePrice(a)/sourceRate(a)-sourcePrice(b)/sourceRate(b));
+  if(options.length)buySource(options[0]);
+}
+for(let level=0;level<=11;level++){
+  const g=state();
+  g.factory=level;
+  migrateSources(g);
+  assert.equal(production(),level?2**(level-1):0);
+}
 for(const route of ['passive','managed','active']){
   const g=state(), times=[];
   now=0;
-  vm.runInContext("next=1000;currentTab='fuel';renderRanks=()=>{}",context);
+  vm.runInContext("next=1000;currentTab='fuel';renderRanks=renderSources=()=>{}",context);
   draw();
   let elapsed=0;
   for(let t=1;t<=1800&&!g.launched;t++){
@@ -39,7 +52,7 @@ for(const route of ['passive','managed','active']){
       if(g.tier>=6&&!nodes.burst.disabled&&!nodes.burst.hidden)nodes.burst.onclick();
     }
     assert(g.cash>=0 && g.tokens===0);
-    if(g.factory<=4&&2**(g.factory-1)<=g.tier+1&&!nodes.factory.disabled)nodes.factory.onclick();
+    if(production()<=g.tier+1){improveSupply(g);draw();}
     if(!nodes.acquire.disabled){
       if(g.tier<9)assert(g.cash>=fee(g.tier)&&net[g.tier]<net[g.tier+1]);
       vm.runInContext("currentTab='fuel'",context);
@@ -53,13 +66,13 @@ for(const route of ['passive','managed','active']){
   console.log(route,times.join(' + '),'=',now/1000,'s');
 }
 // Compare two purchasing policies, starting at town launch with one level of each Agent.
-const sim=vm.runInContext(`({workTick,crewStats,ready,upgradeCost,generatorPrice,
+const sim=vm.runInContext(`({workTick,crewStats,ready,upgradeCost,
   trainingPrice,production,worlds,finished,scale,upgrade,settleAway})`,context);
 for(const route of ['flagship','mixed']){
   const g=state();
   Object.assign(g,{tier:9,launched:true,world:1,idle:true});
   for(let i=1;i<=9;i++)g["rank"+i]=1;
-  g.factory=5;
+  g.farm=1;
   now=0;
   const times=[];
   let elapsed=0;
@@ -69,10 +82,7 @@ for(const route of ['flagship','mixed']){
     const crew=sim.crewStats();
     sim.workTick(now-6000,crew);
     if(t%60===0){
-      if(g.factory<11&&g.cash>=sim.generatorPrice()&&
-         (route==='mixed'||sim.production()<=crew.people*2)){
-        g.cash-=sim.generatorPrice();g.factory++;
-      }
+      if(route==='mixed'||sim.production()<=crew.people*2)improveSupply(g);
       if(g.tech<10&&g.free>=sim.trainingPrice()){
         g.free-=sim.trainingPrice();g.tech++;
       }
@@ -97,7 +107,8 @@ for(const route of ['flagship','mixed']){
 }
 for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   for(const tokens of [0,1,12,100]){
-    const seed={...state(),tier:5,rank1:2,rank4:1,free:factory?free:0,factory,tokens,cash:0};
+    const seed={...state(),tier:5,rank1:2,rank4:1,free:factory?free:0,
+      factory:Math.min(4,factory),server:factory===8?1:0,keys:2,cache:1,tokens,cash:0};
     const run=Object.assign(state(),seed);
     const full=sim.crewStats();
     for(let t=0;t<120;t++)sim.workTick(-Infinity,full);

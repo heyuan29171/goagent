@@ -214,6 +214,11 @@ aside>.panel{flex:none}
 #views .warning:not(.selected){background:#ffe6cf}
 #views .warning:after{content:"!";background:#cd513b;border-radius:50%;color:white;padding:0 5px}
 #fuel h2,#agents h2{justify-content:space-between;font-size:17px}
+#sources b{display:block;color:#206b55;font-size:14px;margin-top:4px}
+#sources p{font-size:12px;margin-top:2px}
+#sources article{padding:10px 0}
+#sources{border-bottom:2px dashed #e8e2ec}
+@media(min-width:851px){#sources{max-height:340px;overflow:auto}}
 #fuel button,#roster button{min-width:100px;padding:5px 8px;font-size:14px}
 #fuel button small,#roster button small{color:inherit;font-size:12px}
 #agents label{font-size:13px}

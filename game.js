@@ -2,10 +2,11 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0,level:0,ai:false,agent:false,tokens:0,worked:0,
-  version:2,progress:0,clicks:0,bonus:0,reduced:false,
+  version:3,progress:0,clicks:0,bonus:0,reduced:false,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
+for(const s of sources)initial[s.id]=0;
 const costs = [10,30,90];
 let g = {...initial};
 try {
@@ -16,7 +17,7 @@ try {
     data.done*=data.tier+1;
     if(data.launched){data.world=1;data.done=0;data.start10=data.restored;}
   }
-  if(saved && saved.version!==2){
+  if(saved && (saved.version??1)<2){
     // Old purchases were extra agents. Preserve each one and the unlocked base levels.
     let demand=0;
     for(let i=0;i<=9;i++){
@@ -30,10 +31,11 @@ try {
     delete data.auto;
     delete data.enabled;
   }
+  if(saved&&saved.version!==3)migrateSources(data);
   if(data && Object.keys(initial).every(k=>typeof data[k] === typeof initial[k] &&
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
-    data.world<=worlds.length && data.factory<=11 && data.tech<=10 &&
+    data.world<=worlds.length && sources.every(s=>data[s.id]<=4) && data.tech<=10 &&
     data.done<=target(data.tier,data.world) && data.charge<=25 &&
     (!data.tier||data.agent) && (!data.idle||data.tier>=3)) g=data;
 } catch {}
@@ -140,7 +142,7 @@ function draw(){
 }
 let next=0;
 function pack(){
-  if(!g.tokens&&!g.factory&&!g.free)next=performance.now()+1000;
+  if(!g.tokens&&!production()&&!g.free)next=performance.now()+1000;
   g.cash-=10;
   g.tokens+=10;
 }
@@ -148,13 +150,13 @@ function tick(){
   if(away)return;
   const now=performance.now();
   if(now<next)return showProfit(now);
-  if(!g.tokens&&!g.factory&&!g.free){next=now+1000;return showProfit(now);}
+  if(!g.tokens&&!production()&&!g.free){next=now+1000;return showProfit(now);}
   const full=crewStats();
   let income=0;
   while(next<=now){
     income+=workTick(next,full);
     next+=1000;
-    if(!g.tokens&&!g.factory&&!g.free){next=now+1000;break;}
+    if(!g.tokens&&!production()&&!g.free){next=now+1000;break;}
   }
   if(income)float("+"+fmt(income),18,70);
   draw();
@@ -164,6 +166,8 @@ $("code").onclick=e=>{
   g.clicks++;
   const extra=g.ai && (g.progress=(g.progress+1)%3)===0;
   if(extra)g.bonus++;
+  const gained=earnTokens(g.keys+(extra?5*g.cache:0));
+  if(gained)float("+"+gained+" T",28,42);
   if(extra&&!g.idle)advance((g.tier+1)*(g.tier>=3?2:1));
   const rate=clickPay();
   changeCash(rate*(extra?2:1));

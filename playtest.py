@@ -1,10 +1,13 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, Error
 from pathlib import Path
 import tempfile
 out=Path(tempfile.mkdtemp())
 print(out,flush=True)
 with sync_playwright() as w:
- b=w.chromium.launch(channel="msedge",headless=True)
+ try:
+  b=w.chromium.launch(channel="msedge",headless=True)
+ except Error:
+  b=w.chromium.launch(channel="chrome",headless=True)
  p=b.new_page(viewport={"width":1366,"height":768},has_touch=True)
  errors=[]
  p.on("pageerror",lambda e:errors.append(str(e)))
@@ -78,6 +81,14 @@ with sync_playwright() as w:
  assert p.inner_text("#speed")=="5"
  click("agentsTab")
  p.screenshot(path=out/"upgrades.png",full_page=True)
+ click("fuelTab")
+ click("keys",2);click("cache")
+ assert p.evaluate("g.keys===2&&g.cache===1&&production()===3")
+ before=p.evaluate("g.free")
+ click("code",3)
+ assert p.evaluate("g.free")==before+11
+ assert p.is_disabled("#server")
+ p.screenshot(path=out/"sources.png",full_page=True)
  for i in range(1,10):
   assert p.evaluate("g.tier")==i
   if i==3:
@@ -92,12 +103,18 @@ with sync_playwright() as w:
    p.screenshot(path=out/"lab-phone.png")
    tap("deskLink")
    assert p.is_visible("#factory")
+   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
    tap("shopLink")
    assert p.is_visible("#plugin")
    tap("labLink")
    p.set_viewport_size({"width":1366,"height":768})
   p.clock.fast_forward(130000)
-  click("factory")
+  click("fuelTab");click("factory")
+  if i==2:click("server")
+  if i==4:click("farm")
+  if i==6:
+   click("recycle")
+   assert p.evaluate("g.recycle===1")
   assert p.evaluate("ready()")
   if i==6:
    p.screenshot(path=out/"lab.png",full_page=True)
@@ -106,6 +123,8 @@ with sync_playwright() as w:
  p.reload()
  assert p.evaluate("g.launched")
  click("fuelTab")
+ click("pool")
+ assert p.evaluate("g.pool===1")
  p.clock.fast_forward(20000)
  assert p.evaluate("g.free>=60")
  click("train")
@@ -113,6 +132,12 @@ with sync_playwright() as w:
  p.screenshot(path=out/"fuel.png",full_page=True)
  for i in range(1,13):
   assert p.evaluate("g.world")==i
+  if i==2:
+   click("orbit")
+   assert p.evaluate("g.orbit===1")
+   p.evaluate("()=>{g.free=0;g.charge=25;draw()}")
+   click("burst")
+   assert p.evaluate("g.free===800")
   p.evaluate("()=>{settleAway(2000*(Math.ceil((target(g.tier)-g.done)/crewStats().work)+1));draw()}")
   click("acquire")
  assert p.evaluate("g.victory")
@@ -132,7 +157,7 @@ with sync_playwright() as w:
   if width==360:p.screenshot(path=out/"mobile.png",full_page=True)
  p.evaluate("window.scrollTo(0,0)")
  tap("viewCode");tap("runCode");tap("exitViewer")
- p.evaluate("()=>{Object.assign(g,{factory:11,tech:10,free:120000,victory:false,done:0});draw()}")
+ p.evaluate("()=>{Object.assign(g,{orbit:4,tech:10,free:120000,victory:false,done:0});draw()}")
  click("warp")
  assert p.evaluate("g.free===60000&&g.warps===1&&g.done===target(9)/50")
  p.evaluate("pauseGame()")

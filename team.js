@@ -41,9 +41,6 @@ function upgrade(i,limit){
   bankCash();
   return true;
 }
-const production=()=>g.factory?2**(g.factory-1):0;
-const capacity=()=>production()*120;
-const generatorPrice=()=>60*4**g.factory;
 const trainingPrice=()=>60*2**g.tech;
 function fmt(n){
   if(Math.abs(n)<1000000)return n.toLocaleString("zh-CN");
@@ -158,11 +155,8 @@ function showTeam(){
   $("bubble").textContent=!active.work?"\u7b49 Token":active.work+" DPS";
   $("capacity").textContent="DPS \u662f\u6bcf\u79d2\u63a8\u8fdb\u7684\u9879\u76ee\u683c\u6570\u3002"+(short>0?
     "\u4ea7\u91cf\u4e0d\u8db3\uff0c\u5e93\u5b58\u8017\u5c3d\u540e\u4f18\u5148\u8fd0\u884c\u9ad8\u9636\u6a21\u578b\u3002":"\u6bcf\u5347 1 \u7ea7\u591a\u7528 1 Token/\u79d2\u3002");
-  $("factoryLevel").textContent="Lv."+g.factory;
-  $("factoryInfo").textContent=prod+(g.factory<11?" \u2192 "+2**g.factory:"")+" Token/\u79d2";
+  if(tab==="fuel")renderSources();
   $("balance").textContent=short>0?"\u6bcf\u79d2\u7f3a "+short+"\uff0c\u5e93\u5b58\u53ef\u652f\u6491 "+Math.floor(stock/short)+" \u79d2\u3002":"\u6bcf\u79d2\u7ed3\u4f59 "+(-short)+" Token";
-  $("factory").disabled=g.factory>=11||g.cash<generatorPrice();
-  $("factory").innerHTML=g.factory>=11?"\u5df2\u6ee1\u7ea7":"\u5347\u7ea7\u4ea7\u7ebf<small>"+fmt(generatorPrice())+" \u5143</small>";
   $("techLevel").textContent="\u5168\u961f\u7814\u53d1 \u00b7 Lv."+g.tech;
   $("train").disabled=g.tech>=10||g.free<trainingPrice();
   $("train").textContent=g.tech>=10?"\u5df2\u6ee1\u7ea7":"\u7814\u53d1";
@@ -182,15 +176,6 @@ function bindTeam(){
     draw();
   };
   $("bulk").onchange=showTeam;
-  $("factory").onclick=()=>{
-    tick();
-    if(g.factory>=11||g.cash<generatorPrice())return;
-    g.cash-=generatorPrice();
-    if(!g.factory&&!g.tokens)next=performance.now()+1000;
-    g.factory++;
-    notify("\u4ea7\u7ebf\u5df2\u542f\u52a8 \u00b7 "+production()+" Token/\u79d2");
-    draw();
-  };
   $("train").onclick=()=>{
     tick();
     if(g.tech>=10||g.free<trainingPrice())return;
