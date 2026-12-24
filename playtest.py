@@ -1,0 +1,81 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import tempfile
+out=Path(tempfile.mkdtemp())
+print(out,flush=True)
+with sync_playwright() as w:
+ b=w.chromium.launch(channel="msedge",headless=True)
+ p=b.new_page(viewport={"width":1366,"height":768})
+ p.on("pageerror",lambda e:print(e))
+ p.clock.install()
+ p.goto(Path(__file__).with_name("index.html").resolve().as_uri())
+ p.clock.pause_at(p.evaluate("Date.now()+2000")/1000)
+ p.screenshot(path=out/"start.png",full_page=True)
+ texts=set()
+ def capture():
+  texts.update(p.locator("body").inner_text().splitlines())
+ def click(k,n=1):
+  p.evaluate("([id,n])=>{while(n--)document.getElementById(id).click()}",[k,n])
+  capture()
+ def check(c,t=0):
+  assert p.inner_text("#cash")==str(c),(c,p.inner_text("#cash"))
+  assert p.inner_text("#stock")==f"{t} Token"
+ capture()
+ click("code");check(1)
+ click("code",9);click("plugin");check(0)
+ click("code",15);click("plugin");check(0)
+ click("code",30);click("ai");check(0)
+ click("code",60);click("agent");check(0)
+ click("code",3);click("pack");check(2,10)
+ p.clock.fast_forward(10000);check(92)
+ click("pack");p.clock.fast_forward(2000);check(100,8)
+ click("auto");click("enabled");check(0,8)
+ p.clock.fast_forward(8000);check(62,10)
+ p.reload();check(62,10)
+ assert p.is_checked("#enabled")
+ p.clock.fast_forward(10000);check(142,10)
+ p.evaluate("""()=>{const k='goagent.v1',old=JSON.parse(localStorage.getItem(k));
+ for(const key of ['tier','done','idle','charge','launched'])delete old[key];
+ localStorage.setItem(k, JSON.stringify(old))}""")
+ p.reload();check(142,10)
+ click("shopTab");click("plugin");check(52,10);click("labTab")
+ p.clock.fast_forward(15000)
+ click("acquire")
+ for i in range(1,10):
+  assert p.evaluate("g.tier")==i
+  click("acquire")
+  assert p.evaluate("g.tier")==i
+  if i==3:
+   click("code",3)
+   assert p.evaluate("g.done")==2
+   click("idle")
+   assert p.evaluate("gross()")==51
+  if i==6:
+   p.clock.fast_forward(25000);click("burst",2)
+   assert p.evaluate("g.done")==35
+   p.reload()
+   assert p.evaluate("g.done===35&&g.idle")
+   p.clock.fast_forward(2200)
+   p.screenshot(path=out/"lab.png",full_page=True)
+  p.clock.fast_forward(130000)
+  click("acquire")
+ assert p.evaluate("g.launched")
+ p.reload()
+ assert p.evaluate("g.launched")
+ p.screenshot(path=out/"end.png",full_page=True)
+ for width in [1024,860,390,360]:
+  p.set_viewport_size({"width":width,"height":800})
+  assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  if width==360:p.screenshot(path=out/"mobile.png",full_page=True)
+ click("enabled");p.clock.fast_forward(12000)
+ assert p.evaluate("g.tokens===0")
+ p.evaluate("""()=>{const k="goagent.v1",s=JSON.parse(localStorage.getItem(k));Object.assign(s,{tier:0,idle:false,charge:0,done:0,launched:false,enabled:true,cash:0,tokens:1});localStorage.setItem(k,JSON.stringify(s))}""")
+ p.reload()
+ p.clock.fast_forward(10000);check(9)
+ click("code");check(3,10)
+ click("settings")
+ p.on("dialog",lambda d:d.accept())
+ click("restart");check(0)
+ (out/"screen.txt").write_text("\n".join(sorted(texts)),encoding="utf8")
+ b.close()
+ print("PASS")

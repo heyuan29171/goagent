@@ -74,6 +74,31 @@ dialog p,dialog label,dialog div{display:block;margin:20px}
 dialog div{display:flex;justify-content:space-between;margin-bottom:0}
 #close{background:#c5f4e4}
 .reduced *{animation:none!important}
+.inLab>.panel{display:none}
+#views,#modes,#identity,#collection{display:flex;gap:9px;align-items:center}
+#views button,#modes button{flex:1;font-size:14px;padding:0 6px}
+.selected{background:#ffdd76}
+#lab{display:grid;gap:16px}
+#chapter{margin-left:auto;background:white;padding:4px 12px;font-size:15px}
+.inside{padding:15px 18px}
+#collection{gap:4px}
+#collection span{flex:1;text-align:center;line-height:30px;background:#f1edf6;color:#897d99;border-radius:10px;font-size:14px}
+#collection .owned{background:#e3f7ef}
+#collection .soon{background:#fff0bf;outline:2px dashed #efaf44}
+#identity{margin:12px 0;background:#f5f0ff;padding:8px;border-radius:14px}
+#pet{font-size:36px}
+#stats{margin:1px 0}
+#bar{width:100%;accent-color:#9160db;height:18px;margin:6px 0 0}
+#modes,#acquire,#burst{margin-top:11px}
+#acquire,#burst{width:100%;font-size:14px}
+#acquire:enabled{background:#8ce6c6}
+#burst:enabled{background:#ffe292}
+#lab .mint{background:#e4fff5}
+.scene:before{content:"";position:absolute;inset:0;backdrop-filter:hue-rotate(var(--sun,0deg));pointer-events:none}
+.scene.launched:before{background:linear-gradient(#282460a6,transparent 70%)}
+#lights{position:absolute;top:4%;width:100%;text-align:center;color:#fff5a6;font:bold 4cqw sans-serif;text-shadow:0 0 8px #ff9640,0 2px #c07d23;animation:glow 1.4s ease-in-out alternate infinite}
+@keyframes glow{to{filter:drop-shadow(0 0 8px #fff6ae);transform:translateY(6%)}}
+@media(max-width:850px){.inLab .tip{order:0}#collection span{font-size:12px}.inside{padding:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @media(max-width:1020px){main{grid-template-columns:1.45fr 1fr;gap:16px}article{margin:0 10px;gap:6px}article svg{width:32px}.stats>div{gap:5px}aside{gap:14px}article{min-height:74px;padding:11px 0}h2{padding:8px 14px}.tip{min-height:72px;padding:10px 15px}}
 @media(max-width:850px){body{max-width:660px}main{display:block;margin:15px 0}aside{margin-top:16px}.stats{padding:10px 0;margin-bottom:14px}.stats svg{width:29px;height:29px}.stats b span{font-size:19px}.stats b,.stats>div{font-size:12px}.brand{font-size:24px;gap:6px}.brand svg{width:36px}.brand span{font-size:13px}#settings{font-size:13px;padding:0 9px}article{margin:0 15px;gap:10px}article svg{width:35px}h3{font-size:16px}.scene,.stats,.panel,.tip{border-radius:17px}#supply{font-size:14px}.tip{order:-1}#switch{min-height:44px}}
