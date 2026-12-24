@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoAgent · 代码小屋</title>
+<link rel="stylesheet" href="game.css">
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="logo" viewBox="0 0 48 48"><rect x="3" y="6" width="41" height="36" rx="10" fill="#95c6ff"/><path d="M5 16h37M10 11h1m5 0h1"/><path d="m13 23 6 5-6 5m12 0h9" stroke-width="4"/></symbol>
+<symbol id="coin" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#efa540"/><circle cx="23" cy="21" r="18" fill="#ffdb62"/><circle cx="23" cy="21" r="13" stroke="#ffa632" stroke-width="2"/><path d="m23 11 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#fffaaf" stroke="none"/></symbol>
+<symbol id="pointer" viewBox="0 0 48 48"><path d="m9 5 32 22-14 1 7 12-8 4-7-13-9 10Z" fill="#ffadbc"/><path d="M23 9l3-6m6 13 7-2"/></symbol>
+<symbol id="chip" viewBox="0 0 48 48"><rect x="8" y="8" width="32" height="32" rx="7" fill="#85e2c1"/><path d="M16 4v4m8-4v4m8-4v4M16 40v4m8-4v4m8-4v4M4 16h4m-4 8h4m-4 8h4m32-16h4m-4 8h4m-4 8h4"/><path d="M26 13 15 26h8l-1 9 11-13h-8Z" fill="#fffbd4" stroke-width="2"/></symbol>
+<symbol id="spark" viewBox="0 0 48 48"><path d="M19 6Q22 22 36 25 22 28 19 43 16 28 3 25 16 22 19 6" fill="#ffdc64"/><path d="M37 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9" fill="#fff7bb" stroke-width="2"/></symbol>
+<symbol id="plug" viewBox="0 0 48 48"><path d="M14 6v11M30 6v11" stroke-width="5"/><path d="M8 16h28v6q0 12-14 12T8 22Z" fill="#75d5b7"/><path d="M22 34q0 13 12 8l6-5"/><path d="M15 22h6" stroke="white"/></symbol>
+<symbol id="key" viewBox="0 0 48 48"><path d="M20 24A13 13 0 1 1 27 31L16 42H5v-9Z" fill="#ffe08b"/><circle cx="31" cy="18" r="4" fill="white"/></symbol>
+<symbol id="up" viewBox="0 0 48 48"><path d="M4 23 24 4l20 19H32v18H16V23Z" fill="#6bdbb1"/></symbol>
+<symbol id="bot" viewBox="0 0 48 48"><path d="M24 14V7"/><circle cx="24" cy="6" r="4" fill="#ffa9b1"/><rect x="2" y="21" width="44" height="13" rx="5" fill="#b698ff"/><rect x="6" y="12" width="36" height="29" rx="11" fill="#f9f7ff"/><rect x="11" y="18" width="26" height="16" rx="7" fill="#373652"/><path d="M19 24v4m10-4v4" stroke="#92f6dc"/></symbol>
+<symbol id="repeat" viewBox="0 0 48 48"><path d="M7 22A17 17 0 0 1 38 14l2 4M41 26A17 17 0 0 1 10 34L8 30" stroke-width="5"/><path d="m28 18 13 2 1-13ZM20 30 7 28 6 41Z" fill="#88dec4"/></symbol>
+</defs></svg>
+<header><div class="brand"><svg><use href="#logo"/></svg>GoAgent<span>代码小屋</span></div>
+<button id="settings" aria-label="游戏设置"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>设置</button></header>
+<main>
+<section>
+<div class="stats">
+<div><svg><use href="#coin"/></svg><div>钱包<b><span id="cash">0</span> 元</b></div></div>
+<div><svg><use href="#pointer"/></svg><div>手动收入<b><span id="rate">1</span> 元/次</b></div></div>
+<div><svg><use href="#chip"/></svg><div>自动收入<b><span id="speed">0</span> 元/秒</b></div></div>
+</div>
+<div class="scene" id="scene">
+<button id="code" aria-label="点击写代码">
+<span class="titlebar"><i></i><i></i><i></i><span>Visual Studio Code</span></span>
+<span class="tab"><b>Py</b> main.py　×</span>
+<span id="source"></span>
+<span id="aiMeter" hidden></span>
+<span class="cta"><svg><use href="#pointer"/></svg>点击写代码 <strong id="gain">+1 元</strong></span>
+</button>
+<div id="helper" hidden><span id="bubble"></span><svg><use href="#bot"/></svg><div class="paws"></div></div>
+</div>
+<div id="supply" hidden>
+<div><b id="stock"></b><small id="runtime"></small></div><button id="pack"></button>
+<label id="switch" hidden><input type="checkbox" id="enabled">自动买 Token <small>用完花 10 元补一包</small></label>
+</div>
+<div id="message" role="status"></div>
+</section>
+<aside>
+<div class="panel purple">
+<h2><svg><use href="#key"/></svg>解锁新能力</h2>
+<article><svg><use href="#spark"/></svg><div><h3>TRAE <em>AI 辅助</em></h3><p>每点 3 次，AI 多写 1 行</p></div><button id="ai"></button></article>
+<article><svg><use href="#bot"/></svg><div><h3>Agent 助手</h3><p id="agentHint"></p></div><button id="agent"></button></article>
+</div>
+<div class="panel mint">
+<h2><svg><use href="#up"/></svg>升级已有能力</h2>
+<article><svg><use href="#plug"/></svg><div><h3>编辑器插件 <em id="level"></em></h3><p id="effect"></p></div><button id="plugin"></button></article>
+<article><svg><use href="#repeat"/></svg><div><h3>自动买 Token</h3><p id="autoHint"></p></div><button id="auto"></button></article>
+</div>
+<div class="tip"><b>★　<span id="hintTitle">下一步</span></b><span id="hint"></span></div>
+</aside>
+</main>
+<footer><span id="saved"></span><span id="count"></span></footer>
+<dialog id="modal"><h2>游戏设置</h2><p>进度保存在当前浏览器。关闭游戏后暂停赚钱。</p>
+<label><input type="checkbox" id="motion"> 减少动画</label><div><button id="restart">重新开始</button><button id="close">返回游戏</button></div></dialog>
+<script src="game.js"></script>
+</body>
+</html>
