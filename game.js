@@ -141,8 +141,7 @@ function draw(){
   showTeam();
   $("quickPay").textContent="+"+fmt(rate);
   $("labLink").hidden=!g.agent;
-  $("shopLink").classList.toggle("available",["plugin","ai","agent"].some(id=>!$(id).disabled));
-  $("labLink").classList.toggle("available",!$("acquire").disabled);
+  updateBadges();
   document.body.classList.toggle("reduced",g.reduced);
   save();
 }

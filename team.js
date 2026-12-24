@@ -89,6 +89,18 @@ function workTick(time,full){
   return run.pay;
 }
 let currentTab="agents";
+function updateBadges(){
+  // Hidden tabs do not render their rows. Use the purchase rules directly.
+  const shop=["plugin","ai","agent"].some(id=>!$(id).disabled);
+  const agents=g.agent&&net.some((_,i)=>i<=g.tier&&countAt(i)>0&&countAt(i)<40&&g.cash>=upgradeCost(i));
+  const fuel=g.agent&&(!$("train").disabled||sources.some(s=>
+    availableSource(s)&&g[s.id]<4&&g.cash>=sourcePrice(s)));
+  for(const [id,on] of Object.entries({shopTab:shop,agentsTab:agents,fuelTab:fuel,
+      shopLink:shop,deskLink:fuel,labLink:agents||(g.agent&&!$("acquire").disabled)})){
+    $(id).classList.toggle("available",on);
+    $(id).title=on?"\u6709\u53ef\u89e3\u9501\u6216\u5347\u7ea7\u7684\u9879\u76ee":"";
+  }
+}
 function openTab(tab){
   currentTab=tab;
   draw();

@@ -49,13 +49,19 @@ with sync_playwright() as w:
  click("code",60);click("agent");check(0)
  assert p.inner_text("#profit")=="+72.0"
  click("code",3);click("pack");check(2,10)
+ def badges():
+  return p.locator("#views .available").evaluate_all("els=>els.map(e=>e.id)")
+ assert badges()==[]
  p.clock.fast_forward(10000);check(92)
  assert p.inner_text("#profit")=="+8.0"
  assert p.locator("#enabled,#auto").count()==0
  p.clock.fast_forward(6000);check(92)
  assert p.inner_text("#profit")=="0.0"
  click("factory");check(32)
+ assert badges()==[]
  p.clock.fast_forward(10000);check(122)
+ assert badges()==["agentsTab","fuelTab","shopTab"]
+ p.screenshot(path=out/"badges.png")
  assert p.inner_text("#profit")=="+9.0"
  p.reload();check(122)
  p.evaluate("pauseGame()")
@@ -144,6 +150,11 @@ with sync_playwright() as w:
  click("exitViewer")
  p.reload()
  assert p.evaluate("g.victory&&g.rank8===15&&g.tech===1")
+ p.evaluate("""()=>{Object.assign(g,{cash:10,free:0,tech:10,level:3});
+ for(const s of sources)g[s.id]=4;draw()}""")
+ assert badges()==[]
+ p.evaluate("()=>{g.tech=0;g.free=60;draw()}")
+ assert badges()==["fuelTab"]
  p.screenshot(path=out/"end.png",full_page=True)
  for width in [1024,860,768,430,390,320,360]:
   p.set_viewport_size({"width":width,"height":800})
