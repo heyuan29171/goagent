@@ -26,7 +26,7 @@
 <div class="stats">
 <div><svg><use href="#coin"/></svg><div>钱包<b><span id="cash">0</span> 元</b></div></div>
 <div><svg><use href="#pointer"/></svg><div>手动收入<b><span id="rate">1</span> 元/次</b></div></div>
-<div><svg><use href="#chip"/></svg><div>自动收入<b><span id="speed">0</span> 元/秒</b></div></div>
+<div><svg><use href="#chip"/></svg><div>当前 DPS<b><span id="speed">0</span> 格/秒</b></div></div>
 <span class="profitLine" title="（最近 5 秒的收入 − 实际消耗的 Token 成本）÷ 5">秒薪 <strong id="profit">0.0</strong> 元/秒</span>
 </div>
 <div class="scene" id="scene">
@@ -41,39 +41,51 @@
 <div id="helper" hidden><span id="bubble"></span><svg><use href="#bot"/></svg><div class="paws"></div></div>
 </div>
 <div id="supply" hidden>
-<button id="crew">招募 Agent · Token 工厂</button>
-<div><b id="stock"></b><small id="runtime"></small></div><button id="pack"></button>
-<label id="switch" hidden><input type="checkbox" id="enabled"><span id="autoState"></span><small>用完花 10 元补一包</small></label>
+<div class="flow"><h3 id="stock"></h3><b id="runtime"></b></div>
+<button id="supplyLink">升级产线</button>
 </div>
 <div id="message" role="status"></div>
 </section>
 <aside>
-<nav id="views" hidden><button id="shopTab">插件商店</button><button id="labTab">模型工坊</button></nav>
 <div id="lab" hidden>
 <div class="panel purple">
-<h2><svg><use href="#chip"/></svg>模型工坊 <em id="chapter"></em></h2>
+<h2><svg><use href="#chip"/></svg><span id="project"></span><em id="chapter"></em></h2>
 <div class="inside">
-<div id="collection"></div>
-<div id="identity"><span id="pet"></span><div><h3 id="model"></h3><p id="stats"></p></div></div>
-<h3 id="project"></h3><p id="brief"></p>
-<progress id="bar"></progress><small id="steps"></small>
-<small id="eta"></small>
-<div id="modes" hidden><button id="pair">结对编程</button><button id="idle">托管运行</button></div>
+<p id="brief"></p>
+<progress id="bar"></progress><div class="progressRow"><small id="steps"></small><small id="eta"></small></div>
+<div class="offerRow"><div><h3 id="offer"></h3><p id="upgradeInfo"></p></div><button id="acquire"></button></div>
+<button id="showBuild" hidden>查看并运行代码</button>
+<details id="tools" hidden><summary>工作模式与加速</summary>
+<div id="modes"><button id="pair">结对编程</button><button id="idle">托管运行</button></div>
 <p id="explain"></p>
 <button id="burst" hidden></button>
 <button id="warp" hidden></button>
+</details>
 </div></div>
-<div class="panel mint inside"><h3 id="offer"></h3><p id="upgradeInfo"></p><button id="acquire"></button><button id="showBuild" hidden>查看并运行代码</button></div>
 </div>
+<nav id="views" hidden><button id="agentsTab">Agent</button><button id="fuelTab">Token 产线</button><button id="shopTab">插件</button></nav>
+<div class="panel mint" id="agents" hidden>
+<h2>升级 Agent <label><input id="bulk" type="checkbox">最多升 10 级</label></h2>
+<p class="guide" id="capacity"></p>
+<div id="roster"></div>
+</div>
+<div id="fuel" class="panel mint" hidden>
+<h2>Token 产线 <em id="factoryLevel"></em></h2>
+<article><svg><use href="#chip"/></svg><div><h3 id="factoryInfo"></h3><p id="balance"></p></div><button id="factory"></button></article>
+<article><div><h3>手动补货</h3><p>一次买 10 Token，用完就停。</p></div><button id="pack"></button></article>
+<article><div><h3 id="techLevel"></h3><p>用自产库存研发。基础收入翻倍，DPS 增加初始值的 20%。</p></div><button id="train"></button></article>
+<p id="researchInfo" class="guide"></p>
+</div>
+<div id="shop">
 <div class="panel purple">
 <h2><svg><use href="#key"/></svg>解锁新能力</h2>
 <article><svg><use href="#spark"/></svg><div><h3>TRAY <em>AI 辅助</em></h3><p>每点 3 次，AI 多写 1 行</p></div><button id="ai"></button></article>
-<article><svg><use href="#bot"/></svg><div><h3>Agent 助手</h3><p id="agentHint"></p></div><button id="agent"></button></article>
+<article><svg><use href="#bot"/></svg><div><h3>基础 Agent</h3><p id="agentHint"></p></div><button id="agent"></button></article>
 </div>
 <div class="panel mint">
 <h2><svg><use href="#up"/></svg>升级已有能力</h2>
 <article><svg><use href="#plug"/></svg><div><h3>编辑器插件 <em id="level"></em></h3><p id="effect"></p></div><button id="plugin"></button></article>
-<article><svg><use href="#repeat"/></svg><div><h3>自动买 Token</h3><p id="autoHint"></p></div><button id="auto"></button></article>
+</div>
 </div>
 <div class="tip"><b>★　<span id="hintTitle">下一步</span></b><span id="hint"></span></div>
 </aside>
@@ -81,8 +93,8 @@
 <nav id="dock" aria-label="快捷操作">
 <button id="quickCode"><svg><use href="#pointer"/></svg><span>写代码 <b id="quickPay"></b></span></button>
 <button id="deskLink"><svg><use href="#chip"/></svg><span id="deskText">工作台</span></button>
-<button id="shopLink"><svg><use href="#plug"/></svg>商店</button>
-<button id="labLink" hidden><svg><use href="#bot"/></svg>工坊</button>
+<button id="shopLink"><svg><use href="#plug"/></svg>插件</button>
+<button id="labLink" hidden><svg><use href="#bot"/></svg>Agent</button>
 </nav>
 <footer><span id="saved"></span><span id="count"></span></footer>
 <dialog id="modal"><h2>游戏设置</h2><p>进度保存在当前浏览器。离线每 2 秒结算 1 秒自动工作，缺少 Token 会停工。完成项目后等你确认下一站。</p>
@@ -94,21 +106,6 @@
 <pre id="listing"></pre>
 <div id="controls"><button id="runCode">▶ 运行</button><span id="fileNote"></span></div>
 <pre id="consoleOut" role="status">点击运行，查看输出</pre>
-</dialog>
-<dialog id="staff">
-<h2>团队与工厂 <button id="back">返回</button></h2>
-<div id="staffBody">
-<p id="teamInfo"></p>
-<h3>Token 工厂</h3>
-<p id="factoryInfo"></p>
-<div class="actions"><button id="factory"></button><button id="train"></button></div>
-<p id="researchInfo"></p>
-<h3>招募 Agent</h3>
-<p id="suggest"></p>
-<label><input id="bulk" type="checkbox">批量招募，每次最多 10 人</label>
-<p>每人每秒用 1 Token。先用自产，再用付费库存。缺货时强模型优先。</p>
-<div id="roster"></div>
-</div>
 </dialog>
 <script src="lab.js"></script>
 <script src="team.js"></script>

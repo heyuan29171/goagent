@@ -48,85 +48,69 @@ with sync_playwright() as w:
  click("code",3);click("pack");check(2,10)
  p.clock.fast_forward(10000);check(92)
  assert p.inner_text("#profit")=="+8.0"
- click("pack")
- assert p.inner_text("#profit")=="+8.0"
- p.clock.fast_forward(2000);check(100,8)
- click("auto");click("enabled");check(0,8)
- assert p.inner_text("#profit")=="+8.0"
- p.clock.fast_forward(7000);check(63,1)
- assert p.inner_text("#profit")=="+8.0"
- p.clock.fast_forward(1000);check(62,10)
- assert p.inner_text("#profit")=="+8.0"
- p.reload();check(62,10)
+ assert p.locator("#enabled,#auto").count()==0
+ p.clock.fast_forward(6000);check(92)
  assert p.inner_text("#profit")=="0.0"
- assert p.is_checked("#enabled")
+ click("factory");check(32)
+ p.clock.fast_forward(10000);check(122)
+ assert p.inner_text("#profit")=="+9.0"
+ p.reload();check(122)
  p.evaluate("pauseGame()")
  p.clock.fast_forward(20000)
  p.evaluate("resumeGame()")
- check(142,10)
+ check(212)
  assert p.inner_text("#profit")=="0.0"
  click("awayResult")
- p.evaluate("pauseGame()")
- p.evaluate("""()=>{const k='goagent.v1',old=JSON.parse(localStorage.getItem(k));
- for(const key of ['tier','done','idle','charge','launched'])delete old[key];
- localStorage.setItem(k, JSON.stringify(old))}""")
- p.reload();check(142,10)
- click("shopTab");click("plugin");check(52,10);click("labTab")
- p.clock.fast_forward(15000)
- wage=p.inner_text("#profit")
- click("acquire")
- assert p.inner_text("#profit")==wage
+ click("acquire"); check(52)
+ assert p.evaluate("g.rank0===1&&g.rank1===1")
+ p.clock.fast_forward(20000);check(352)
+ assert p.inner_text("#speed")=="2"
+ click("fuelTab");click("factory");check(112)
+ assert p.inner_text("#speed")=="3"
+ click("agentsTab")
+ p.clock.fast_forward(60000)
+ assert "+1 DPS" in p.locator("#roster .shortfall").first.inner_text()
+ p.locator("#roster button").first.evaluate("b=>b.click()")
+ assert p.evaluate("g.rank1===2&&g.rank0===1&&crewStats().work===5")
+ assert p.inner_text("#speed")=="4"
+ p.clock.fast_forward(60000)
+ click("fuelTab");click("factory")
+ assert p.inner_text("#speed")=="5"
+ click("agentsTab")
+ p.screenshot(path=out/"upgrades.png",full_page=True)
  for i in range(1,10):
   assert p.evaluate("g.tier")==i
-  click("acquire")
-  assert p.evaluate("g.tier")==i
   if i==3:
-   click("code",3)
-   assert p.evaluate("g.done")==8
    click("idle")
-   assert p.evaluate("gross()")==51
+   assert p.evaluate("g.idle")
   if i==6:
-   p.clock.fast_forward(25000);click("burst",2)
-   assert p.evaluate("g.done")==245
    p.reload()
-   assert p.evaluate("g.done===245&&g.idle")
-   p.clock.fast_forward(2200)
-   p.screenshot(path=out/"lab.png",full_page=True)
+   assert p.evaluate("g.rank1===2&&g.idle")
    p.set_viewport_size({"width":375,"height":812})
    tap("labLink")
+   assert p.locator("#roster").bounding_box()["y"]>p.locator("#views").bounding_box()["y"]
    p.screenshot(path=out/"lab-phone.png")
-   tap("pair")
-   assert not p.evaluate("g.idle")
    tap("deskLink")
-   tap("switch")
-   assert not p.is_checked("#enabled")
-   tap("switch")
+   assert p.is_visible("#factory")
    tap("shopLink")
    assert p.is_visible("#plugin")
    tap("labLink")
-   tap("idle")
    p.set_viewport_size({"width":1366,"height":768})
   p.clock.fast_forward(130000)
+  click("factory")
+  assert p.evaluate("ready()")
+  if i==6:
+   p.screenshot(path=out/"lab.png",full_page=True)
   click("acquire")
  assert p.evaluate("g.launched")
  p.reload()
  assert p.evaluate("g.launched")
- click("crew")
- assert p.evaluate("staff.scrollWidth<=staff.clientWidth")
- p.locator("#roster button").first.evaluate("b=>b.click()")
- p.locator("#roster button").nth(1).evaluate("b=>b.click()")
- assert p.evaluate("g.team9===1&&g.team8===1&&crewStats().work===29")
- click("factory",4)
+ click("fuelTab")
  p.clock.fast_forward(20000)
  assert p.evaluate("g.free>=60")
  click("train")
  assert p.evaluate("g.tech===1")
- p.screenshot(path=out/"crew.png")
- p.set_viewport_size({"width":360,"height":800})
- assert p.evaluate("staff.scrollWidth<=staff.clientWidth")
- p.screenshot(path=out/"staff-phone.png")
- p.set_viewport_size({"width":1366,"height":768})
- click("back")
+ p.screenshot(path=out/"fuel.png",full_page=True)
  for i in range(1,13):
   assert p.evaluate("g.world")==i
   p.evaluate("()=>{settleAway(2000*(Math.ceil((target(g.tier)-g.done)/crewStats().work)+1));draw()}")
@@ -140,7 +124,7 @@ with sync_playwright() as w:
  assert "unique:" in p.inner_text("#consoleOut")
  click("exitViewer")
  p.reload()
- assert p.evaluate("g.victory&&g.team8===1&&g.tech===1")
+ assert p.evaluate("g.victory&&g.rank8===1&&g.tech===1")
  p.screenshot(path=out/"end.png",full_page=True)
  for width in [1024,860,768,430,390,320,360]:
   p.set_viewport_size({"width":width,"height":800})
@@ -151,14 +135,13 @@ with sync_playwright() as w:
  p.evaluate("()=>{Object.assign(g,{factory:11,tech:10,free:120000,victory:false,done:0});draw()}")
  click("warp")
  assert p.evaluate("g.free===60000&&g.warps===1&&g.done===target(9)/50")
- p.evaluate("()=>Object.assign(g,{factory:0,free:0})")
- click("enabled");p.clock.fast_forward(12000)
- assert p.evaluate("g.tokens===0")
  p.evaluate("pauseGame()")
- p.evaluate("""()=>{const k="goagent.v1",s=JSON.parse(localStorage.getItem(k));Object.assign(s,{tier:0,world:0,victory:false,tech:0,idle:false,charge:0,done:0,launched:false,enabled:true,cash:0,tokens:1,bank:0});localStorage.setItem(k,JSON.stringify(s))}""")
+ p.evaluate("""()=>{const old={agent:true,ai:true,auto:true,enabled:true,cash:5000,tier:2,team1:2,team2:1,worked:15};localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- p.clock.fast_forward(10000);check(9)
- click("code");check(3,10)
+ assert p.evaluate("g.rank0===1&&g.rank1===3&&g.rank2===2&&production()>=6&&!('auto' in g)")
+ p.reload()
+ assert p.evaluate("g.rank1===3")
+ p.evaluate("window.scrollTo(0,0)")
  click("settings")
  p.on("dialog",lambda d:d.accept())
  click("restart");check(0)

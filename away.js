@@ -8,11 +8,10 @@ function settleAway(ms){
   g.awayPart=elapsed%2000;
   const full=crewStats(),prod=production(),before=g.worked;
   while(left>0){
-    if(!prod&&!g.tokens&&!g.free&&(!g.enabled||g.cash<10))break;
+    if(!prod&&!g.tokens&&!g.free)break;
     const demand=Math.max(0,full.people-prod);
-    const stable=!demand||(!g.free&&g.enabled&&g.cash>=full.people+10);
-    if(!stable){
-      if(!g.enabled&&!g.free&&!g.tokens&&prod<full.people){
+    if(demand){
+      if(!g.free&&!g.tokens&&prod<full.people){
         const run=crewStats(prod);
         const n=Math.min(left,Math.floor(1e15/run.pay));
         g.cash+=run.pay*n;
@@ -28,13 +27,7 @@ function settleAway(ms){
     }
     // At steady production we can account for many ticks in one operation.
     const n=Math.min(left,Math.floor(1e15/full.pay));
-    if(demand){
-      const packs=Math.max(0,Math.ceil(((n+1)*demand-g.tokens)/10));
-      g.tokens+=packs*10-n*demand;
-      g.cash-=packs*10;
-    }else{
-      g.free=Math.min(capacity()-full.people,g.free+n*(prod-full.people));
-    }
+    g.free=Math.min(capacity()-full.people,g.free+n*(prod-full.people));
     g.cash+=full.pay*n;
     bankCash();
     advance(n*full.work);

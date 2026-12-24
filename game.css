@@ -82,12 +82,10 @@ dialog::backdrop{background:#27233c80}
 #dock{display:none}
 #viewCode{margin-left:auto;margin-right:10px;background:#c9f6e6}
 #awayResult{width:100%;margin-bottom:12px;background:#fff0bc}
-#staff label{display:block;margin:8px 0;font-size:14px}
-#viewer,#staff{width:min(580px,95vw);max-height:92dvh;overflow:auto;padding:0}
+#viewer{width:min(580px,95vw);max-height:92dvh;overflow:auto;padding:0}
 #viewer[open]{display:flex;flex-direction:column}
-#viewer h2,#staff h2{justify-content:space-between;background:#e1d5ff}
-#staff h2{position:sticky;top:0;z-index:1}
-#viewer div,#staff div{margin:0}
+#viewer h2{justify-content:space-between;background:#e1d5ff}
+#viewer div{margin:0}
 #fileTools,#controls,.actions{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 14px}
 #viewer pre{margin:0;overflow:auto;min-height:58px;font:14px/1.55 Consolas,monospace;white-space:pre;padding:12px;background:#302e4b;color:#fff9d1}
 #listing{height:36dvh}
@@ -98,40 +96,17 @@ dialog::backdrop{background:#27233c80}
 #warp{width:100%;margin-top:10px;font-size:13px}
 #warp:enabled{background:#dfceff}
 #showBuild{width:100%;margin-top:10px}
-#staff #staffBody{padding:0 16px 12px}
-#staff p{margin:6px 0}
-#staff h3{margin-top:14px}
-#staff #teamInfo{color:#423386;font-weight:bold}
-#staff #suggest,#eta{color:#644797;font-weight:bold}
-#staff #teamInfo{background:#fffefa;padding:6px 0}
-#roster article{gap:6px}
 .stats>div{min-width:0}
 .stats b{overflow-wrap:anywhere}
 .stats b span{font-size:clamp(15px,1.54vw,22px)}
 #source span{font-size:.85em}
 #source{overflow-x:auto;scrollbar-width:none}
-#collection span{min-width:0}
-#staff #staffBody{padding-bottom:24px}
-#staff .actions{padding:6px 0}
-#staff .actions button{flex:1;font-size:13px;padding:4px}
-#train{background:#ffe48d}
-#staff button:disabled{background:#f1eef6}
-#roster article{margin:0;padding:9px 0}
-#roster h3{margin:0}
-#roster button{background:#dbcfff;max-width:45%;overflow-wrap:anywhere}
-#crew{width:100%;background:#e1d5ff;grid-column:1/-1}
-#supply:has(#crew:not([hidden])){gap:10px}
-#supply:has(#crew:not([hidden])) #pack{font-size:13px}
 #supply small{font-size:12px}
-#supply:has(#crew:not([hidden])) #stock{font-size:14px}
 #lights{pointer-events:none}
 @media(max-width:850px){
   #viewCode{font-size:13px;padding:0 9px;margin-right:6px}
-  #viewer button,#staff button{font-size:13px;padding:0 8px}
-  #staff article p{font-size:12px}
-  #supply:has(#crew:not([hidden])){padding:10px}
+  #viewer button{font-size:13px;padding:0 8px}
   #quickPay{font-size:12px}
-  #staff h2,#viewer h2{padding:8px 12px}
   #viewer #fileTools{gap:4px;padding:8px}
   #range{overflow-wrap:anywhere;text-align:center}
   #viewer pre{font-size:12px}
@@ -142,28 +117,16 @@ dialog::backdrop{background:#27233c80}
   #viewer button{white-space:nowrap}
   #quickCode span{display:grid}
   #stock{overflow-wrap:anywhere}
-  #switch small{font-size:11px}
 }
 article button small,#acquire small{margin:1px 0 0;font-size:11px;color:#645875}
 article button,#acquire{flex-direction:column;gap:0}
-#switch{border-radius:12px;padding:6px 10px;background:#fff1be}
-#switch:has(:checked){background:#d6faed}
-#switch input{margin:0 5px 0 0}
 #bubble{font-size:1.85cqw}
-.inLab>.panel{display:none}
-#views,#modes,#identity,#collection{display:flex;gap:9px;align-items:center}
+#views,#modes{display:flex;gap:9px;align-items:center}
 #views button,#modes button{flex:1;font-size:14px;padding:0 6px}
 .selected{background:#ffdd76}
 #lab{display:grid;gap:16px}
 #chapter{margin-left:auto;background:white;padding:4px 12px;font-size:15px}
 .inside{padding:15px 18px}
-#collection{gap:4px}
-#collection span{flex:1;text-align:center;line-height:30px;background:#f1edf6;color:#897d99;border-radius:10px;font-size:14px}
-#collection .owned{background:#e3f7ef}
-#collection .soon{background:#fff0bf;outline:2px dashed #efaf44}
-#identity{margin:12px 0;background:#f5f0ff;padding:8px;border-radius:14px}
-#pet{font-size:36px}
-#stats{margin:1px 0}
 #bar{width:100%;accent-color:#9160db;height:18px;margin:6px 0 0}
 #modes,#acquire,#burst{margin-top:11px}
 #acquire,#burst{width:100%;font-size:14px}
@@ -174,10 +137,10 @@ article button,#acquire{flex-direction:column;gap:0}
 .scene.launched:before{background:linear-gradient(#282460a6,transparent 70%)}
 #lights{position:absolute;top:4%;width:100%;text-align:center;color:#fff5a6;font:bold 4cqw sans-serif;text-shadow:0 0 8px #ff9640,0 2px #c07d23;animation:glow 1.4s ease-in-out alternate infinite}
 @keyframes glow{to{filter:drop-shadow(0 0 8px #fff6ae);transform:translateY(6%)}}
-@media(max-width:850px){.inLab .tip{order:0}#collection span{font-size:12px}.inside{padding:12px}}
+@media(max-width:850px){.inside{padding:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @media(max-width:1020px){main{grid-template-columns:1.45fr 1fr;gap:16px}article{margin:0 10px;gap:6px}article svg{width:32px}.stats>div{gap:5px}aside{gap:14px}article{min-height:74px;padding:11px 0}h2{padding:8px 14px}.tip{min-height:72px;padding:10px 15px}}
-@media(max-width:850px){body{max-width:660px}main{display:block;margin:15px 0}aside{margin-top:16px}.stats{padding:10px 0;margin-bottom:14px}.stats svg{width:29px;height:29px}.stats b span{font-size:19px}.stats b,.stats>div{font-size:12px}.brand{font-size:24px;gap:6px}.brand svg{width:36px}.brand span{font-size:13px}#settings{font-size:13px;padding:0 9px}article{margin:0 15px;gap:10px}article svg{width:35px}h3{font-size:16px}.scene,.stats,.panel,.tip{border-radius:17px}#supply{font-size:14px}.tip{order:-1}#switch{min-height:44px}}
+@media(max-width:850px){body{max-width:660px}main{display:block;margin:15px 0}aside{margin-top:16px}.stats{padding:10px 0;margin-bottom:14px}.stats svg{width:29px;height:29px}.stats b span{font-size:19px}.stats b,.stats>div{font-size:12px}.brand{font-size:24px;gap:6px}.brand svg{width:36px}.brand span{font-size:13px}#settings{font-size:13px;padding:0 9px}article{margin:0 15px;gap:10px}article svg{width:35px}h3{font-size:16px}.scene,.stats,.panel,.tip{border-radius:17px}#supply{font-size:14px}.tip{order:-1}}
 @media(max-width:440px){article svg{width:28px}article{margin:0 10px;gap:6px}article button{min-width:78px;font-size:13px;padding:0 6px}p{font-size:12px}.stats svg{width:23px}.stats b span{font-size:16px}.stats>div{gap:3px}.cta{font-size:3.4cqw}#source{font-size:2.9cqw}footer{font-size:11px}}
 @media(max-width:850px){
   html{scroll-padding:calc(108px + env(safe-area-inset-top)) 0 calc(88px + env(safe-area-inset-bottom))}
@@ -204,17 +167,12 @@ article button,#acquire{flex-direction:column;gap:0}
   #deskText{overflow-wrap:anywhere}
   #message:not(:empty){top:auto;bottom:calc(83px + env(safe-area-inset-bottom));font-size:13px;max-width:95vw;white-space:normal;width:max-content;z-index:5}
   aside{gap:13px}
-  aside>.mint{order:-1}
-  .tip,.inLab .tip{order:2;font-size:13px}
-  #views{display:none}
+  .tip{order:2;font-size:13px}
+  #views{display:flex}
   #supply{display:grid;grid-template-columns:1fr auto;gap:9px;padding:10px 13px}
-  #switch{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px}
-  #switch small{margin:0}
   #pack{font-size:13px;padding:0 9px}
   #lab{gap:12px}
   #lab .inside{padding:10px 13px}
-  #identity{margin:8px 0}
-  #collection span{font-size:15px}
   #bubble{font-size:2.45cqw}
   .titlebar{font-size:2.45cqw}
   #source{font-size:3cqw;line-height:1.26}
@@ -226,7 +184,6 @@ article button,#acquire{flex-direction:column;gap:0}
 }
 @media(max-width:370px){
   #quickCode svg{display:none}
-  #switch{flex-wrap:wrap}
   #lab .inside{padding:10px}
   article button{min-width:82px}
   article svg{width:24px}
@@ -238,4 +195,60 @@ article button,#acquire{flex-direction:column;gap:0}
   .stats{position:static;box-shadow:var(--shade)}
   .scene{max-width:440px;margin:auto}
   html{scroll-padding-top:10px}
+}
+#shop{display:grid;gap:18px;flex:1;align-content:start}
+#shop .panel{flex:none}
+aside{gap:14px;min-width:0}
+aside>.panel{flex:none}
+#lab .inside{padding:10px 16px}
+#lab h2{font-size:17px;padding:9px 14px}
+#brief{margin:0}
+.progressRow,.offerRow{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.progressRow small{font-size:12px}
+.offerRow{border-top:2px dashed #e2dcf2;padding:10px 0 4px;margin-top:10px}
+.offerRow h3{font-size:15px}
+.offerRow p{font-size:12px;margin-top:3px}
+#acquire{width:auto;margin:0;min-width:102px;padding:0 7px;font-size:13px}
+#tools summary{font-size:13px;font-weight:bold;cursor:pointer;padding:10px 0 2px;color:#694faa}
+#views button{font-size:14px;min-width:0}
+#views .warning:not(.selected){background:#ffe6cf}
+#views .warning:after{content:"!";background:#cd513b;border-radius:50%;color:white;padding:0 5px}
+#fuel h2,#agents h2{justify-content:space-between;font-size:17px}
+#fuel button,#roster button{min-width:100px;padding:5px 8px;font-size:14px}
+#fuel button small,#roster button small{color:inherit;font-size:12px}
+#agents label{font-size:13px}
+#roster{overflow:auto;max-height:425px;scrollbar-color:#c1afe0 transparent;scrollbar-width:thin}
+#roster article{padding:10px 0;min-height:92px}
+#roster b{display:block;color:#206b55;font-size:14px;margin-top:3px}
+#roster p{font-size:12px;margin:2px 0}
+#roster .shortfall{display:block;font-size:12px;font-weight:bold;color:#a23c20}
+#roster article>div{min-width:0}
+#roster article button{max-width:43%;overflow-wrap:anywhere}
+.guide{margin:0;padding:10px 16px;font-size:13px;background:#f0f9f6;color:#405b57}
+.flow b{font-size:14px;display:block;margin-top:3px}
+#supply.short{background:#fff0dc}
+.short #runtime{color:#a33b24}
+#supplyLink{background:#a5e9d2}
+#supply.short button{background:#ffdf79}
+@media(min-width:851px){main{align-items:start}section{position:sticky;top:10px}#shop article{min-height:100px}}
+@media(max-width:850px){
+  #roster{max-height:none}
+  #shop>.mint{order:-1}
+  #fuel button,#roster button{min-width:86px;font-size:13px}
+  #views{position:sticky;top:calc(95px + env(safe-area-inset-top));z-index:2;background:#f6f3ff;padding:5px 0 7px}
+  #views button{font-size:13px}
+  #project{font-size:15px}
+  #lab .inside{padding:10px}
+  #lab h2 svg{width:22px}
+  #agents label{display:flex;align-items:center;min-height:36px}
+  .flow b{font-size:12px}
+  #supplyLink{font-size:13px}
+}
+@media(max-height:470px){#views{position:static}}
+@media(max-width:440px){
+  #acquire{font-size:12px;max-width:42%;padding:0 5px}
+  .offerRow p{font-size:11px}
+  .offerRow h3{font-size:14px}
+  #views .warning:after{padding:0 3px}
+  #views{gap:5px}
 }
