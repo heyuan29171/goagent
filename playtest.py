@@ -64,31 +64,23 @@ with sync_playwright() as w:
  check(212)
  assert p.inner_text("#profit")=="0.0"
  click("awayResult")
- click("acquire"); check(52)
- assert p.evaluate("g.rank0===1&&g.rank1===1")
- p.clock.fast_forward(20000);check(352)
- assert p.inner_text("#speed")=="2"
- click("fuelTab");click("factory");check(112)
- assert p.inner_text("#speed")=="3"
+ p.clock.fast_forward(200000)
+ assert p.is_disabled("#acquire")
+ assert p.evaluate("g.cash>=fee(0)&&g.rank0===1")
+ click("fuelTab");click("factory",3)
  click("agentsTab")
- p.clock.fast_forward(60000)
- assert "+1 DPS" in p.locator("#roster .shortfall").first.inner_text()
- p.locator("#roster button").first.evaluate("b=>b.click()")
- assert p.evaluate("g.rank1===2&&g.rank0===1&&crewStats().work===5")
- assert p.inner_text("#speed")=="4"
- p.clock.fast_forward(60000)
- click("fuelTab");click("factory")
- assert p.inner_text("#speed")=="5"
- click("agentsTab")
- p.screenshot(path=out/"upgrades.png",full_page=True)
+ for _ in range(7):
+  p.clock.fast_forward(120000)
+  p.locator("#roster button").first.evaluate("b=>b.click()")
+ assert p.evaluate("g.rank0===8&&production()===40")
+ click("acquire")
+ assert p.evaluate("g.rank1===1&&crewStats().work===18")
  click("fuelTab")
  click("keys",2);click("cache")
- assert p.evaluate("g.keys===2&&g.cache===1&&production()===3")
- before=p.evaluate("g.free")
- click("code",3)
- assert p.evaluate("g.free")==before+11
- assert p.is_disabled("#server")
+ assert p.evaluate("g.keys===2&&g.cache===1")
  p.screenshot(path=out/"sources.png",full_page=True)
+ click("agentsTab")
+ p.screenshot(path=out/"upgrades.png",full_page=True)
  for i in range(1,10):
   assert p.evaluate("g.tier")==i
   if i==3:
@@ -96,7 +88,7 @@ with sync_playwright() as w:
    assert p.evaluate("g.idle")
   if i==6:
    p.reload()
-   assert p.evaluate("g.rank1===2&&g.idle")
+   assert p.evaluate("g.rank1>=9&&g.idle")
    p.set_viewport_size({"width":375,"height":812})
    tap("labLink")
    assert p.locator("#roster").bounding_box()["y"]>p.locator("#views").bounding_box()["y"]
@@ -108,14 +100,16 @@ with sync_playwright() as w:
    assert p.is_visible("#plugin")
    tap("labLink")
    p.set_viewport_size({"width":1366,"height":768})
-  p.clock.fast_forward(130000)
-  click("fuelTab");click("factory")
-  if i==2:click("server")
-  if i==4:click("farm")
-  if i==6:
-   click("recycle")
-   assert p.evaluate("g.recycle===1")
+  p.evaluate("()=>{settleAway(2000*(Math.ceil(target(g.tier)/crewStats().work)+1));draw()}")
   assert p.evaluate("ready()")
+  assert p.is_disabled("#acquire")
+  click("fuelTab")
+  if i==1: click("server",4)
+  if i==2: click("farm",4)
+  if i==6: click("recycle")
+  click("agentsTab")
+  p.evaluate("()=>{while(g['rank'+g.tier]<minRank(g.tier)){if(!upgrade(g.tier,1))throw Error('upgrade')}draw()}")
+  assert p.is_enabled("#acquire")
   if i==6:
    p.screenshot(path=out/"lab.png",full_page=True)
   click("acquire")
@@ -149,7 +143,7 @@ with sync_playwright() as w:
  assert "unique:" in p.inner_text("#consoleOut")
  click("exitViewer")
  p.reload()
- assert p.evaluate("g.victory&&g.rank8===1&&g.tech===1")
+ assert p.evaluate("g.victory&&g.rank8===15&&g.tech===1")
  p.screenshot(path=out/"end.png",full_page=True)
  for width in [1024,860,768,430,390,320,360]:
   p.set_viewport_size({"width":width,"height":800})

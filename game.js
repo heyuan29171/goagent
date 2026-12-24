@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0,level:0,ai:false,agent:false,tokens:0,worked:0,
-  version:3,progress:0,clicks:0,bonus:0,reduced:false,
+  version:4,progress:0,clicks:0,bonus:0,reduced:false,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -31,7 +31,13 @@ try {
     delete data.auto;
     delete data.enabled;
   }
-  if(saved&&saved.version!==3)migrateSources(data);
+  if(saved&&(saved.version??1)<3)migrateSources(data);
+  if(saved&&(saved.version??1)<4){
+    const i=data.tier;
+    const old=data.world?worldGoals[data.world-1]:(20+10*i)*(i+1);
+    data.done=Math.round(data.done/old*target(i,data.world));
+    data.version=4;
+  }
   if(data && Object.keys(initial).every(k=>typeof data[k] === typeof initial[k] &&
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
@@ -168,7 +174,7 @@ $("code").onclick=e=>{
   if(extra)g.bonus++;
   const gained=earnTokens(g.keys+(extra?5*g.cache:0));
   if(gained)float("+"+gained+" T",28,42);
-  if(extra&&!g.idle)advance((g.tier+1)*(g.tier>=3?2:1));
+  if(extra&&!g.idle)advance(power(g.tier)*(g.tier>=3?2:1));
   const rate=clickPay();
   changeCash(rate*(extra?2:1));
   const rect=$("scene").getBoundingClientRect();

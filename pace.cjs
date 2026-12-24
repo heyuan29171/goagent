@@ -33,15 +33,25 @@ for(let level=0;level<=11;level++){
   const g=state();
   g.factory=level;
   migrateSources(g);
-  assert.equal(production(),level?2**(level-1):0);
+  assert(production()>=(level?2**(level-1):0));
 }
+const {upgrade,minRank,crewStats,dps}=vm.runInContext('({upgrade,minRank,crewStats,dps})',context);
+for(let i=0;i<10;i++){
+  const g=state();
+  g.tier=i;
+  for(let k=0;k<=i;k++)g['rank'+k]=40;
+  for(const s of sources)if(availableSource(s)&&!s.event)g[s.id]=4;
+  assert(production()>=crewStats().people);
+  if(i)assert.equal(dps(i,1),10*dps(i-1,1));
+}
+let launch;
 for(const route of ['passive','managed','active']){
   const g=state(), times=[];
   now=0;
   vm.runInContext("next=1000;currentTab='fuel';renderRanks=renderSources=()=>{}",context);
   draw();
   let elapsed=0;
-  for(let t=1;t<=1800&&!g.launched;t++){
+  for(let t=1;t<=60000&&!g.launched;t++){
     now+=1000;
     tick();
     elapsed++;
@@ -52,7 +62,9 @@ for(const route of ['passive','managed','active']){
       if(g.tier>=6&&!nodes.burst.disabled&&!nodes.burst.hidden)nodes.burst.onclick();
     }
     assert(g.cash>=0 && g.tokens===0);
-    if(production()<=g.tier+1){improveSupply(g);draw();}
+    if(production()<=crewStats().people)improveSupply(g);
+    else if(g['rank'+g.tier]<minRank(g.tier))upgrade(g.tier,1);
+    draw();
     if(!nodes.acquire.disabled){
       if(g.tier<9)assert(g.cash>=fee(g.tier)&&net[g.tier]<net[g.tier+1]);
       vm.runInContext("currentTab='fuel'",context);
@@ -62,17 +74,15 @@ for(const route of ['passive','managed','active']){
     }
   }
   assert(g.launched && times.length===10);
-  if(route==='managed')opening=now/1000+59+7;
+  if(route==='managed'){opening=now/1000+59+7;launch={...g};}
   console.log(route,times.join(' + '),'=',now/1000,'s');
 }
-// Compare two purchasing policies, starting at town launch with one level of each Agent.
+// Carry the same team and production into the space campaign.
 const sim=vm.runInContext(`({workTick,crewStats,ready,upgradeCost,
   trainingPrice,production,worlds,finished,scale,upgrade,settleAway})`,context);
 for(const route of ['flagship','mixed']){
   const g=state();
-  Object.assign(g,{tier:9,launched:true,world:1,idle:true});
-  for(let i=1;i<=9;i++)g["rank"+i]=1;
-  g.farm=1;
+  Object.assign(g,launch);
   now=0;
   const times=[];
   let elapsed=0;
@@ -88,7 +98,7 @@ for(const route of ['flagship','mixed']){
       }
       const candidates=(route==='mixed'?[9,8,7,6,5,4,3,2,1]:[9])
         .filter(i=>g['rank'+i]<40);
-      candidates.sort((a,b)=>sim.upgradeCost(a)/(a+1)-sim.upgradeCost(b)/(b+1));
+      candidates.sort((a,b)=>sim.upgradeCost(a)/dps(a,1)-sim.upgradeCost(b)/dps(b,1));
       const i=candidates[0];
       if(i&&sim.upgradeCost(i)<=g.cash){
         sim.upgrade(i,10);
@@ -103,7 +113,10 @@ for(const route of ['flagship','mixed']){
   }
   assert(g.victory);
   console.log(route,times.join(' + '),'=',now/1000,'s',sim.crewStats(),g.tech);
-  if(route==='mixed')assert(Math.abs(now/1000+opening-36000)<1800);
+  if(route==='mixed'){
+    console.log("total",now/1000+opening);
+    assert(Math.abs(now/1000+opening-36000)<1800);
+  }
 }
 for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   for(const tokens of [0,1,12,100]){

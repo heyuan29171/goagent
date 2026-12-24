@@ -16,7 +16,7 @@ function settleAway(ms){
         const n=Math.min(left,Math.floor(1e15/run.pay));
         g.cash+=run.pay*n;
         advance(run.work*n);
-        g.worked+=run.work*n;
+        g.worked+=run.people*n;
         left-=n;
         bankCash();
         continue;
@@ -31,7 +31,7 @@ function settleAway(ms){
     g.cash+=full.pay*n;
     bankCash();
     advance(n*full.work);
-    g.worked+=n*full.work;
+    g.worked+=n*full.people;
     left-=n;
   }
   if(g.tier>=6&&!ready()&&g.worked>before){

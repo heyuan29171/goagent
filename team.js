@@ -20,7 +20,7 @@ const finished=()=>g.world===worlds.length&&g.victory;
 const scale=()=>Math.round(1.5**g.world*2**g.tech);
 const output=i=>Math.round(net[i]*1.5**g.world)*2**g.tech;
 const countAt=i=>g["rank"+i];
-const upgradeCost=(i,rank=countAt(i))=>Math.ceil(net[i]*(15-i)*1.85**(rank-1));
+const upgradeCost=(i,rank=countAt(i))=>Math.ceil(net[i]*(15-i)*1.55**(rank-1));
 function quote(i,limit=1){
   let cost=0,n=0;
   const rank=countAt(i);
@@ -61,7 +61,7 @@ function bankCash(){
 const wallet=()=>fmt(g.cash+g.bank*1e15);
 // One active level needs one Token per second. Rounding per model keeps
 // the DPS shown on each upgrade card additive and independent of other ranks.
-const dps=(i,rank=countAt(i))=>Math.floor(rank*(i+1)*(5+g.tech)/5);
+const dps=(i,rank=countAt(i))=>Math.floor(rank*power(i)*(5+g.tech)/5);
 function crewStats(limit=Infinity,preview=-1,extra=0){
   let people=0,pay=0,work=0;
   for(let i=g.tier;i>=0&&people<limit;i--){
@@ -84,7 +84,7 @@ function workTick(time,full){
   if(time>performance.now()-5000)recent.push({time,amount:run.pay-paid});
   if(g.tier>=6&&!ready())g.charge=Math.min(25,g.charge+1);
   advance(run.work);
-  g.worked+=run.work;
+  g.worked+=run.people;
   bankCash();
   return run.pay;
 }
@@ -120,13 +120,13 @@ function renderRanks(full){
     const {n,cost}=quote(i,$("bulk").checked?10:1);
     const [icon,name]=projects[i];
     row.querySelector("h3").textContent=icon+" "+name+" \u00b7 Lv."+rank;
-    row.querySelector("b").textContent=dps(i)+(n?" \u2192 "+dps(i,rank+n):"")+" DPS";
+    row.querySelector("b").textContent=fmt(dps(i))+(n?" \u2192 "+fmt(dps(i,rank+n)):"")+" DPS";
     row.querySelector("p").textContent=n?"\u6bcf\u79d2 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" \u5143 \u00b7 \u591a\u7528 "+n+" Token":"\u6bcf\u79d2\u6d88\u8017 "+rank+" Token";
     const warning=row.querySelector(".shortfall");
     const supply=g.tokens+Math.min(capacity(),production()+g.free);
     const delta=crewStats(supply,i,n).work-crewStats(supply).work;
     warning.textContent=n&&production()<full.people+n?
-      "\u5f53\u524d\u5168\u961f +"+delta+" DPS \u00b7 \u6ee1\u4f9b\u8fd8\u7f3a "+(full.people+n-production())+"/\u79d2":"";
+      "\u5f53\u524d\u5168\u961f +"+fmt(delta)+" DPS \u00b7 \u6ee1\u4f9b\u8fd8\u7f3a "+(full.people+n-production())+"/\u79d2":"";
     b.disabled=!n||g.cash<cost;
     b.textContent=n?"\u5347 "+n+" \u7ea7":"\u5df2\u6ee1\u7ea7";
     if(n)b.innerHTML+="<small>"+fmt(cost)+" \u5143</small>";
@@ -152,7 +152,7 @@ function showTeam(){
   $("supplyLink").textContent=short>0?"\u8865\u5145\u4ea7\u80fd":"\u7ba1\u7406\u4ea7\u7ebf";
   $("fuelTab").classList.toggle("warning",short>0);
   $("helper").classList.toggle("working",active.work>0);
-  $("bubble").textContent=!active.work?"\u7b49 Token":active.work+" DPS";
+  $("bubble").textContent=!active.work?"\u7b49 Token":fmt(active.work)+" DPS";
   $("capacity").textContent="DPS \u662f\u6bcf\u79d2\u63a8\u8fdb\u7684\u9879\u76ee\u683c\u6570\u3002"+(short>0?
     "\u4ea7\u91cf\u4e0d\u8db3\uff0c\u5e93\u5b58\u8017\u5c3d\u540e\u4f18\u5148\u8fd0\u884c\u9ad8\u9636\u6a21\u578b\u3002":"\u6bcf\u5347 1 \u7ea7\u591a\u7528 1 Token/\u79d2\u3002");
   if(tab==="fuel")renderSources();
