@@ -87,7 +87,7 @@ function bindLab(){
     g.charge=0;
     advance(10);
     const reward=10*net[g.tier];
-    g.cash+=reward;
+    changeCash(reward);
     refill();
     notify("\u5e76\u884c\u7f16\u8bd1\u5b8c\u6210 +"+reward+" \u5143");
     draw();
@@ -100,7 +100,7 @@ function bindLab(){
       notify("\u5c0f\u9547\u4e0a\u7ebf\u5566\uff01");
     }else{
       if(g.cash<fee(g.tier))return;
-      g.cash-=fee(g.tier);
+      changeCash(-fee(g.tier));
       g.tier++;
       g.done=g.charge=0;
       notify(projects[g.tier][1]+" \u52a0\u5165\u4e86\u5c0f\u5c4b\uff01");

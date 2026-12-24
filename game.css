@@ -16,7 +16,12 @@ button:focus-visible{outline:3px solid #7951e8;outline-offset:4px}
 main{display:grid;grid-template-columns:1.62fr 1fr;gap:24px;margin:22px 0}
 section{min-width:0}
 .stats,.scene,.panel,.tip,#supply,dialog{background:#fffefa;border:var(--edge);box-shadow:var(--shade);border-radius:22px;overflow:hidden}
-.stats{justify-content:space-evenly;margin-bottom:19px;padding:16px 0}
+.stats{justify-content:space-evenly;flex-wrap:wrap;margin-bottom:19px;padding:12px 0 0}
+.profitLine{flex:0 0 100%;text-align:center;margin:8px 0 -8px;padding:5px 0;background:#f3efff;font-size:13px;font-weight:bold}
+#profit{font:800 17px "Segoe UI",sans-serif;margin:0 3px;font-variant-numeric:tabular-nums}
+#profit.positive{color:#157158}
+#profit.negative{color:#b43355}
+@media(min-width:851px){.profitLine{margin-bottom:0}}
 .stats>div{flex:1;justify-content:center;gap:12px;color:#726983;font-size:13px;font-weight:bold}
 .stats>div+div{border-left:2px dashed #e6deef}
 .stats b{display:block;font-size:15px;color:var(--ink)}
@@ -111,7 +116,7 @@ article button,#acquire{flex-direction:column;gap:0}
 @media(max-width:850px){body{max-width:660px}main{display:block;margin:15px 0}aside{margin-top:16px}.stats{padding:10px 0;margin-bottom:14px}.stats svg{width:29px;height:29px}.stats b span{font-size:19px}.stats b,.stats>div{font-size:12px}.brand{font-size:24px;gap:6px}.brand svg{width:36px}.brand span{font-size:13px}#settings{font-size:13px;padding:0 9px}article{margin:0 15px;gap:10px}article svg{width:35px}h3{font-size:16px}.scene,.stats,.panel,.tip{border-radius:17px}#supply{font-size:14px}.tip{order:-1}#switch{min-height:44px}}
 @media(max-width:440px){article svg{width:28px}article{margin:0 10px;gap:6px}article button{min-width:78px;font-size:13px;padding:0 6px}p{font-size:12px}.stats svg{width:23px}.stats b span{font-size:16px}.stats>div{gap:3px}.cta{font-size:3.4cqw}#source{font-size:2.9cqw}footer{font-size:11px}}
 @media(max-width:850px){
-  html{scroll-padding:calc(78px + env(safe-area-inset-top)) 0 calc(88px + env(safe-area-inset-bottom))}
+  html{scroll-padding:calc(108px + env(safe-area-inset-top)) 0 calc(88px + env(safe-area-inset-bottom))}
   body{padding:calc(6px + env(safe-area-inset-top)) 0 calc(98px + env(safe-area-inset-bottom))}
   main{margin:9px 0 16px}
   section{display:contents}

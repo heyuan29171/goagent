@@ -30,16 +30,25 @@ with sync_playwright() as w:
   assert p.inner_text("#stock")==f"{t} Token"
  capture()
  click("code");check(1)
- click("code",9);click("plugin");check(0)
+ assert p.inner_text("#profit")=="+0.2"
+ click("code",9)
+ assert p.inner_text("#profit")=="+2.0"
+ p.clock.fast_forward(5100)
+ assert p.inner_text("#profit")=="0.0"
+ click("plugin");check(0)
+ assert p.inner_text("#profit")=="-2.0"
  click("code",15);click("plugin");check(0)
  click("code",30);click("ai");check(0)
  click("code",60);click("agent");check(0)
  click("code",3);click("pack");check(2,10)
  p.clock.fast_forward(10000);check(92)
+ assert p.inner_text("#profit")=="+9.0"
  click("pack");p.clock.fast_forward(2000);check(100,8)
  click("auto");click("enabled");check(0,8)
  p.clock.fast_forward(8000);check(62,10)
+ assert p.inner_text("#profit")=="+7.0"
  p.reload();check(62,10)
+ assert p.inner_text("#profit")=="0.0"
  assert p.is_checked("#enabled")
  p.clock.fast_forward(10000);check(142,10)
  p.evaluate("""()=>{const k='goagent.v1',old=JSON.parse(localStorage.getItem(k));
@@ -98,6 +107,7 @@ with sync_playwright() as w:
  click("settings")
  p.on("dialog",lambda d:d.accept())
  click("restart");check(0)
+ assert p.inner_text("#profit")=="0.0"
  p.evaluate("window.scrollTo(0,0)")
  p.clock.fast_forward(2000)
  p.screenshot(path=out/"phone.png")

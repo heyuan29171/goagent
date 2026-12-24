@@ -65,7 +65,24 @@ function card(id,verb,owned){
   if(b.title)b.innerHTML+="<small>"+b.title+"</small>";
   if(id==="auto"&&owned)b.textContent=g.enabled?"\u2713 \u5df2\u5f00\u542f":"\u5df2\u8d2d\u4e70";
 }
+// Only keep transactions in (now - 5s, now]. Saved balances aren't income.
+const recent=[];
+function changeCash(amount){
+  g.cash+=amount;
+  recent.push({time:performance.now(),amount});
+}
+function showProfit(now){
+  while(recent.length&&recent[0].time<=now-5000)recent.shift();
+  const total=recent.reduce((sum,event)=>sum+event.amount,0);
+  const value=(total>0?"+":"")+(total/5).toFixed(1);
+  const node=$("profit");
+  if(node.textContent===value)return;
+  node.textContent=value;
+  node.classList.toggle("positive",total>0);
+  node.classList.toggle("negative",total<0);
+}
 function draw(){
+  showProfit(performance.now());
   const rate=clickPay();
   $("cash").textContent=g.cash.toLocaleString("zh-CN");
   $("cash").classList.toggle("large",g.cash>=1000000);
@@ -121,7 +138,7 @@ function draw(){
 let next=0;
 function pack(){
   if(!g.tokens)next=performance.now()+1000;
-  g.cash-=10;
+  changeCash(-10);
   g.tokens+=10;
 }
 function refill(){
@@ -132,12 +149,20 @@ function refill(){
 }
 function tick(){
   const now=performance.now();
-  if(!g.tokens||now<next)return;
+  if(!g.tokens||now<next)return showProfit(now);
   let n=Math.floor((now-next)/1000)+1;
   // After the first refill, each full pack always funds the next one.
   const pay=gross();
   const canRefill=g.enabled && g.cash+pay*g.tokens>=10;
   if(!canRefill)n=Math.min(n,g.tokens);
+  // A throttled tab can settle many seconds at once. Date each recent
+  // work tick and its refill at the scheduled time, not the wake-up time.
+  for(let k=Math.max(0,n-5);k<n;k++){
+    const time=next+1000*k;
+    if(time<=now-5000)continue;
+    const refillDue=canRefill&&k+1>=g.tokens&&(k+1-g.tokens)%10===0;
+    recent.push({time,amount:pay-(refillDue?10:0)});
+  }
   next+=1000*n;
   const packs=canRefill&&n>=g.tokens?1+Math.floor((n-g.tokens)/10):0;
   g.cash+=n*pay-packs*10;
@@ -156,7 +181,7 @@ $("code").onclick=e=>{
   if(extra)g.bonus++;
   if(extra&&!g.idle)advance(g.tier>=3?2:1);
   const rate=clickPay();
-  g.cash+=rate*(extra?2:1);
+  changeCash(rate*(extra?2:1));
   const rect=$("scene").getBoundingClientRect();
   float("+"+rate,e.detail?(e.clientX-rect.left)*100/rect.width:50,e.detail?(e.clientY-rect.top)*100/rect.height:50);
   if(extra)float("AI +"+rate,72,42);
@@ -169,7 +194,7 @@ for(const id of ["plugin","ai","agent","auto","pack"]){
     if(!unlocked(id)||g.cash<price(id))return;
     if(id==="pack")pack();
     else{
-      g.cash-=price(id);
+      changeCash(-price(id));
       if(id==="plugin")g.level++;
       else g[id]=true;
     }
@@ -197,6 +222,7 @@ $("close").onclick=()=>$("modal").close();
 $("restart").onclick=()=>{
   if(!confirm("\u6e05\u7a7a\u5f53\u524d\u8fdb\u5ea6\uff0c\u4ece\u7b2c\u4e00\u884c\u4ee3\u7801\u91cd\u65b0\u5f00\u59cb\uff1f"))return;
   g={...initial,reduced:g.reduced};
+  recent.length=0;
   labOpen=true;
   $("modal").close();
   notify("\u65b0\u7684\u4e00\u5929\u5f00\u59cb\u5566\uff01");
