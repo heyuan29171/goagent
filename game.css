@@ -75,11 +75,75 @@ footer{color:#73698b;font-size:13px;padding:0 4px}
 @keyframes rise{from{transform:translate(-50%,-100%)}to{transform:translate(-50%,-310%);opacity:0}}
 dialog{color:inherit;padding:0 0 22px;max-width:92vw}
 dialog::backdrop{background:#27233c80}
-dialog p,dialog label,dialog div{display:block;margin:20px}
-dialog div{display:flex;justify-content:space-between;margin-bottom:0}
+#modal p,#modal label,#modal div{display:block;margin:20px}
+#modal div{display:flex;justify-content:space-between;margin-bottom:0}
 #close{background:#c5f4e4}
 .reduced *{animation:none!important}
 #dock{display:none}
+#viewCode{margin-left:auto;margin-right:10px;background:#c9f6e6}
+#awayResult{width:100%;margin-bottom:12px;background:#fff0bc}
+#staff label{display:block;margin:8px 0;font-size:14px}
+#viewer,#staff{width:min(580px,95vw);max-height:92dvh;overflow:auto;padding:0}
+#viewer[open]{display:flex;flex-direction:column}
+#viewer h2,#staff h2{justify-content:space-between;background:#e1d5ff}
+#staff h2{position:sticky;top:0;z-index:1}
+#viewer div,#staff div{margin:0}
+#fileTools,#controls,.actions{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 14px}
+#viewer pre{margin:0;overflow:auto;min-height:58px;font:14px/1.55 Consolas,monospace;white-space:pre;padding:12px;background:#302e4b;color:#fff9d1}
+#listing{height:36dvh}
+#jump{font:inherit;padding:8px 12px;background:#f7f4ff;color:var(--ink);border:none;min-height:44px}
+#viewer #consoleOut{color:#95f2cc;height:19dvh;background:#24243b}
+#fileNote,#range{font-size:12px}
+#runCode,#showBuild,#factory{background:#abf2d8}
+#warp{width:100%;margin-top:10px;font-size:13px}
+#warp:enabled{background:#dfceff}
+#showBuild{width:100%;margin-top:10px}
+#staff #staffBody{padding:0 16px 12px}
+#staff p{margin:6px 0}
+#staff h3{margin-top:14px}
+#staff #teamInfo{color:#423386;font-weight:bold}
+#staff #suggest,#eta{color:#644797;font-weight:bold}
+#staff #teamInfo{background:#fffefa;padding:6px 0}
+#roster article{gap:6px}
+.stats>div{min-width:0}
+.stats b{overflow-wrap:anywhere}
+.stats b span{font-size:clamp(15px,1.54vw,22px)}
+#source span{font-size:.85em}
+#source{overflow-x:auto;scrollbar-width:none}
+#collection span{min-width:0}
+#staff #staffBody{padding-bottom:24px}
+#staff .actions{padding:6px 0}
+#staff .actions button{flex:1;font-size:13px;padding:4px}
+#train{background:#ffe48d}
+#staff button:disabled{background:#f1eef6}
+#roster article{margin:0;padding:9px 0}
+#roster h3{margin:0}
+#roster button{background:#dbcfff;max-width:45%;overflow-wrap:anywhere}
+#crew{width:100%;background:#e1d5ff;grid-column:1/-1}
+#supply:has(#crew:not([hidden])){gap:10px}
+#supply:has(#crew:not([hidden])) #pack{font-size:13px}
+#supply small{font-size:12px}
+#supply:has(#crew:not([hidden])) #stock{font-size:14px}
+#lights{pointer-events:none}
+@media(max-width:850px){
+  #viewCode{font-size:13px;padding:0 9px;margin-right:6px}
+  #viewer button,#staff button{font-size:13px;padding:0 8px}
+  #staff article p{font-size:12px}
+  #supply:has(#crew:not([hidden])){padding:10px}
+  #quickPay{font-size:12px}
+  #staff h2,#viewer h2{padding:8px 12px}
+  #viewer #fileTools{gap:4px;padding:8px}
+  #range{overflow-wrap:anywhere;text-align:center}
+  #viewer pre{font-size:12px}
+}
+@media(max-width:520px){
+  .brand span{display:none}
+  .stats b{overflow-wrap:anywhere}
+  #viewer button{white-space:nowrap}
+  #quickCode span{display:grid}
+  #stock{overflow-wrap:anywhere}
+  #switch small{font-size:11px}
+}
 article button small,#acquire small{margin:1px 0 0;font-size:11px;color:#645875}
 article button,#acquire{flex-direction:column;gap:0}
 #switch{border-radius:12px;padding:6px 10px;background:#fff1be}

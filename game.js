@@ -3,18 +3,28 @@ const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0,level:0,ai:false,agent:false,tokens:0,worked:0,auto:false,
   enabled:false,progress:0,clicks:0,bonus:0,reduced:false,
-  tier:0,done:0,charge:0,idle:false,launched:false};
+  tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
+  factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
+for(let i=0;i<=9;i++)initial["team"+i]=0;
 const costs = [10,30,90];
 let g = {...initial};
 try {
-  const data = {...initial,...JSON.parse(localStorage.getItem(saveKey))};
+  const saved=JSON.parse(localStorage.getItem(saveKey));
+  const data = {...initial,...saved};
+  if(saved && saved.restored===undefined)data.restored=2+data.clicks+data.bonus+data.worked;
+  if(saved && saved.world===undefined){
+    data.done*=data.tier+1;
+    if(data.launched){data.world=1;data.done=0;data.start10=data.restored;}
+  }
   if(data && Object.keys(initial).every(k=>typeof data[k] === typeof initial[k] &&
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
-    data.done<=target(data.tier) && data.charge<=25 &&
+    data.world<=worlds.length && data.factory<=11 && data.tech<=10 &&
+    data.done<=target(data.tier,data.world) && data.charge<=25 &&
     (!data.tier||data.auto) && (!data.idle||data.tier>=3)) g=data;
 } catch {}
 function save(){
+  g.savedAt=Date.now();
   try {
     localStorage.setItem(saveKey,JSON.stringify(g));
     $("saved").textContent="\u2713 \u5df2\u81ea\u52a8\u4fdd\u5b58\u5230\u672c\u673a";
@@ -65,7 +75,7 @@ function card(id,verb,owned){
   if(b.title)b.innerHTML+="<small>"+b.title+"</small>";
   if(id==="auto"&&owned)b.textContent=g.enabled?"\u2713 \u5df2\u5f00\u542f":"\u5df2\u8d2d\u4e70";
 }
-// Only earnings and Token purchases affect the rolling five-second wage.
+// Charge one yuan per consumed Token, regardless of when it was bought.
 const recent=[];
 function changeCash(amount){
   g.cash+=amount;
@@ -74,7 +84,7 @@ function changeCash(amount){
 function showProfit(now){
   while(recent.length&&recent[0].time<=now-5000)recent.shift();
   const total=recent.reduce((sum,event)=>sum+event.amount,0);
-  const value=(total>0?"+":"")+(total/5).toFixed(1);
+  const value=(total>0?"+":"")+(Math.abs(total)>=5000000?fmt(total/5):(total/5).toFixed(1));
   const node=$("profit");
   if(node.textContent===value)return;
   node.textContent=value;
@@ -84,11 +94,11 @@ function showProfit(now){
 function draw(){
   showProfit(performance.now());
   const rate=clickPay();
-  $("cash").textContent=g.cash.toLocaleString("zh-CN");
+  $("cash").textContent=wallet();
   $("cash").classList.toggle("large",g.cash>=1000000);
-  $("rate").textContent=rate;
+  $("rate").textContent=fmt(rate);
   $("speed").textContent=g.tokens?gross():0;
-  $("gain").textContent="+"+rate+" \u5143";
+  $("gain").textContent="+"+fmt(rate)+" \u5143";
   $("level").textContent="Lv."+g.level;
   $("effect").textContent=g.level<3?rate+" \u2192 "+(rate+1)+" \u5143 / \u6b21":rate+" \u5143 / \u6b21";
   $("agentHint").textContent=g.ai?"\u6bcf\u79d2\u7528 1 Token\uff0c\u8d5a "+gross()+" \u5143":"\u5148\u89e3\u9501 TRAY";
@@ -114,7 +124,7 @@ function draw(){
   const lines=2+g.clicks+g.bonus+g.worked;
   const start=Math.max(0,lines-2);
   $("source").innerHTML=[0,1,2].map(i=>'<span>'+String(start+i+1).padStart(2,"0")+'</span>'+
-    (start+i<lines?snippets[(start+i)%snippets.length]:"")).join("\n");
+    (start+i<lines?sourceLine(start+i):"")).join("\n");
   $("count").textContent="\u624b\u5199 "+g.clicks+" \u884c \u00b7 AI "+g.bonus+" \u884c \u00b7 Agent "+g.worked+" \u884c";
   $("hintTitle").textContent=g.enabled&&g.tokens?"\u5df2\u5b9e\u73b0\u81ea\u52a8\u8d5a\u94b1":"\u4e0b\u4e00\u6b65";
   const goal=(n,what)=>g.cash>=n?"\u53ef\u4ee5"+what+"\u5566\uff01":"\u518d\u8d5a "+(n-g.cash)+" \u5143\u5c31\u80fd"+what+"\u3002";
@@ -127,9 +137,11 @@ function draw(){
     !g.enabled?"\u6253\u5f00\u5de5\u4f4d\u4e0a\u7684\u81ea\u52a8\u4e70 Token \u5f00\u5173\uff0c\u52a9\u624b\u5c31\u80fd\u4e00\u76f4\u5de5\u4f5c\u3002":
     "\u6bcf\u5305\u80fd\u7528 10 \u79d2\uff0c\u6263\u9664\u8865\u7ed9\u8d39\u540e\u51c0\u8d5a 80 \u5143\u3002";
   updateLab();
-  $("quickPay").textContent="+"+rate;
+  $("showBuild").hidden=!g.launched;
+  $("quickPay").textContent="+"+fmt(rate);
   $("labLink").hidden=!g.auto;
   $("deskText").textContent=g.agent?"Token "+g.tokens:"\u5de5\u4f5c\u53f0";
+  showTeam();
   $("shopLink").classList.toggle("available",["plugin","ai","agent","auto"].some(id=>!$(id).disabled));
   $("labLink").classList.toggle("available",!$("acquire").disabled);
   document.body.classList.toggle("reduced",g.reduced);
@@ -137,41 +149,29 @@ function draw(){
 }
 let next=0;
 function pack(){
-  if(!g.tokens)next=performance.now()+1000;
-  changeCash(-10);
+  if(!g.tokens&&!g.factory&&!g.free)next=performance.now()+1000;
+  g.cash-=10;
   g.tokens+=10;
 }
 function refill(){
-  if(g.enabled&&!g.tokens&&g.cash>=10){
+  if(g.enabled&&!g.tokens&&!g.free&&!g.factory&&g.cash>=10){
     pack();
     notify("\u81ea\u52a8\u8865\u7ed9 +10 Token \u00b7 \u221210 \u5143");
   }
 }
 function tick(){
+  if(away)return;
   const now=performance.now();
-  if(!g.tokens||now<next)return showProfit(now);
-  let n=Math.floor((now-next)/1000)+1;
-  // After the first refill, each full pack always funds the next one.
-  const pay=gross();
-  const canRefill=g.enabled && g.cash+pay*g.tokens>=10;
-  if(!canRefill)n=Math.min(n,g.tokens);
-  // A throttled tab can settle many seconds at once. Date each recent
-  // work tick and its refill at the scheduled time, not the wake-up time.
-  for(let k=Math.max(0,n-5);k<n;k++){
-    const time=next+1000*k;
-    if(time<=now-5000)continue;
-    const refillDue=canRefill&&k+1>=g.tokens&&(k+1-g.tokens)%10===0;
-    recent.push({time,amount:pay-(refillDue?10:0)});
+  if(now<next)return showProfit(now);
+  if(!g.tokens&&!g.factory&&!g.free){next=now+1000;return showProfit(now);}
+  const full=crewStats();
+  let income=0;
+  while(next<=now){
+    income+=workTick(next,full);
+    next+=1000;
+    if(!g.tokens&&!g.factory&&!g.free){next=now+1000;break;}
   }
-  next+=1000*n;
-  const packs=canRefill&&n>=g.tokens?1+Math.floor((n-g.tokens)/10):0;
-  g.cash+=n*pay-packs*10;
-  if(g.tier>=6&&!ready())g.charge=Math.min(25,g.charge+n);
-  advance(n);
-  g.tokens+=packs*10-n;
-  g.worked+=n;
-  if(packs)notify("\u81ea\u52a8\u8865\u7ed9 +"+packs*10+" Token \u00b7 \u2212"+packs*10+" \u5143");
-  float("+"+n*pay,18,70);
+  if(income)float("+"+fmt(income),18,70);
   draw();
 }
 $("code").onclick=e=>{
@@ -179,7 +179,7 @@ $("code").onclick=e=>{
   g.clicks++;
   const extra=g.ai && (g.progress=(g.progress+1)%3)===0;
   if(extra)g.bonus++;
-  if(extra&&!g.idle)advance(g.tier>=3?2:1);
+  if(extra&&!g.idle)advance((g.tier+1)*(g.tier>=3?2:1));
   const rate=clickPay();
   changeCash(rate*(extra?2:1));
   const rect=$("scene").getBoundingClientRect();
@@ -223,12 +223,15 @@ $("restart").onclick=()=>{
   if(!confirm("\u6e05\u7a7a\u5f53\u524d\u8fdb\u5ea6\uff0c\u4ece\u7b2c\u4e00\u884c\u4ee3\u7801\u91cd\u65b0\u5f00\u59cb\uff1f"))return;
   g={...initial,reduced:g.reduced};
   recent.length=0;
+  $("awayResult").hidden=true;
   labOpen=true;
   $("modal").close();
   notify("\u65b0\u7684\u4e00\u5929\u5f00\u59cb\u5566\uff01");
   draw();
 };
 bindLab();
+bindViewer();
+bindTeam();
 $("quickCode").onclick=()=>{
   $("code").click();
   if(!g.reduced&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
@@ -245,6 +248,6 @@ for(const page of ["shop","lab"]){
     document.querySelector("aside").scrollIntoView({block:"start"});
   };
 }
-next=performance.now()+1000;
-draw();
+bindAway();
+resumeGame();
 setInterval(tick,80);

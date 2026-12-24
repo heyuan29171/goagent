@@ -18,14 +18,16 @@
 <symbol id="repeat" viewBox="0 0 48 48"><path d="M7 22A17 17 0 0 1 38 14l2 4M41 26A17 17 0 0 1 10 34L8 30" stroke-width="5"/><path d="m28 18 13 2 1-13ZM20 30 7 28 6 41Z" fill="#88dec4"/></symbol>
 </defs></svg>
 <header><div class="brand"><svg><use href="#logo"/></svg>GoAgent<span>代码小屋</span></div>
+<button id="viewCode">查看代码</button>
 <button id="settings" aria-label="游戏设置"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>设置</button></header>
 <main>
 <section>
+<button id="awayResult" hidden></button>
 <div class="stats">
 <div><svg><use href="#coin"/></svg><div>钱包<b><span id="cash">0</span> 元</b></div></div>
 <div><svg><use href="#pointer"/></svg><div>手动收入<b><span id="rate">1</span> 元/次</b></div></div>
 <div><svg><use href="#chip"/></svg><div>自动收入<b><span id="speed">0</span> 元/秒</b></div></div>
-<span class="profitLine" title="（最近 5 秒的收入 − 同期购买 Token 的费用）÷ 5">秒薪 <strong id="profit">0.0</strong> 元/秒</span>
+<span class="profitLine" title="（最近 5 秒的收入 − 实际消耗的 Token 成本）÷ 5">秒薪 <strong id="profit">0.0</strong> 元/秒</span>
 </div>
 <div class="scene" id="scene">
 <div id="lights" hidden>★　✦　★　✦　★　✦　★</div>
@@ -39,6 +41,7 @@
 <div id="helper" hidden><span id="bubble"></span><svg><use href="#bot"/></svg><div class="paws"></div></div>
 </div>
 <div id="supply" hidden>
+<button id="crew">招募 Agent · Token 工厂</button>
 <div><b id="stock"></b><small id="runtime"></small></div><button id="pack"></button>
 <label id="switch" hidden><input type="checkbox" id="enabled"><span id="autoState"></span><small>用完花 10 元补一包</small></label>
 </div>
@@ -54,11 +57,13 @@
 <div id="identity"><span id="pet"></span><div><h3 id="model"></h3><p id="stats"></p></div></div>
 <h3 id="project"></h3><p id="brief"></p>
 <progress id="bar"></progress><small id="steps"></small>
+<small id="eta"></small>
 <div id="modes" hidden><button id="pair">结对编程</button><button id="idle">托管运行</button></div>
 <p id="explain"></p>
 <button id="burst" hidden></button>
+<button id="warp" hidden></button>
 </div></div>
-<div class="panel mint inside"><h3 id="offer"></h3><p id="upgradeInfo"></p><button id="acquire"></button></div>
+<div class="panel mint inside"><h3 id="offer"></h3><p id="upgradeInfo"></p><button id="acquire"></button><button id="showBuild" hidden>查看并运行代码</button></div>
 </div>
 <div class="panel purple">
 <h2><svg><use href="#key"/></svg>解锁新能力</h2>
@@ -80,9 +85,35 @@
 <button id="labLink" hidden><svg><use href="#bot"/></svg>工坊</button>
 </nav>
 <footer><span id="saved"></span><span id="count"></span></footer>
-<dialog id="modal"><h2>游戏设置</h2><p>进度保存在当前浏览器。关闭游戏后暂停赚钱。</p>
+<dialog id="modal"><h2>游戏设置</h2><p>进度保存在当前浏览器。离线每 2 秒结算 1 秒自动工作，缺少 Token 会停工。完成项目后等你确认下一站。</p>
 <label><input type="checkbox" id="motion"> 减少动画</label><div><button id="restart">重新开始</button><button id="close">返回游戏</button></div></dialog>
+<dialog id="viewer" aria-labelledby="filename">
+<h2 id="filename">main.py <button id="exitViewer">返回</button></h2>
+<select id="jump" aria-label="跳到项目"></select>
+<div id="fileTools"><button id="earlier">上一页</button><span id="range"></span><button id="later">下一页</button></div>
+<pre id="listing"></pre>
+<div id="controls"><button id="runCode">▶ 运行</button><span id="fileNote"></span></div>
+<pre id="consoleOut" role="status">点击运行，查看输出</pre>
+</dialog>
+<dialog id="staff">
+<h2>团队与工厂 <button id="back">返回</button></h2>
+<div id="staffBody">
+<p id="teamInfo"></p>
+<h3>Token 工厂</h3>
+<p id="factoryInfo"></p>
+<div class="actions"><button id="factory"></button><button id="train"></button></div>
+<p id="researchInfo"></p>
+<h3>招募 Agent</h3>
+<p id="suggest"></p>
+<label><input id="bulk" type="checkbox">批量招募，每次最多 10 人</label>
+<p>每人每秒用 1 Token。先用自产，再用付费库存。缺货时强模型优先。</p>
+<div id="roster"></div>
+</div>
+</dialog>
 <script src="lab.js"></script>
+<script src="team.js"></script>
+<script src="away.js"></script>
+<script src="runner.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
