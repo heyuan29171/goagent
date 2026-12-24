@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GoAgent · 代码小屋</title>
 <link rel="stylesheet" href="game.css">
 <body>
@@ -29,7 +29,7 @@
 <div class="scene" id="scene">
 <div id="lights" hidden>★　✦　★　✦　★　✦　★</div>
 <button id="code" aria-label="点击写代码">
-<span class="titlebar"><i></i><i></i><i></i><span>布丁编辑器</span></span>
+<span class="titlebar"><i></i><i></i><i></i><span>VS Coda</span></span>
 <span class="tab"><b>Py</b> main.py　×</span>
 <span id="source"></span>
 <span id="aiMeter" hidden></span>
@@ -39,7 +39,7 @@
 </div>
 <div id="supply" hidden>
 <div><b id="stock"></b><small id="runtime"></small></div><button id="pack"></button>
-<label id="switch" hidden><input type="checkbox" id="enabled">自动买 Token <small>用完花 10 元补一包</small></label>
+<label id="switch" hidden><input type="checkbox" id="enabled"><span id="autoState"></span><small>用完花 10 元补一包</small></label>
 </div>
 <div id="message" role="status"></div>
 </section>
@@ -61,7 +61,7 @@
 </div>
 <div class="panel purple">
 <h2><svg><use href="#key"/></svg>解锁新能力</h2>
-<article><svg><use href="#spark"/></svg><div><h3>小羽毛 <em>AI 辅助</em></h3><p>每点 3 次，AI 多写 1 行</p></div><button id="ai"></button></article>
+<article><svg><use href="#spark"/></svg><div><h3>TRAY <em>AI 辅助</em></h3><p>每点 3 次，AI 多写 1 行</p></div><button id="ai"></button></article>
 <article><svg><use href="#bot"/></svg><div><h3>Agent 助手</h3><p id="agentHint"></p></div><button id="agent"></button></article>
 </div>
 <div class="panel mint">
@@ -72,6 +72,12 @@
 <div class="tip"><b>★　<span id="hintTitle">下一步</span></b><span id="hint"></span></div>
 </aside>
 </main>
+<nav id="dock" aria-label="快捷操作">
+<button id="quickCode"><svg><use href="#pointer"/></svg><span>写代码 <b id="quickPay"></b></span></button>
+<button id="deskLink"><svg><use href="#chip"/></svg><span id="deskText">工作台</span></button>
+<button id="shopLink"><svg><use href="#plug"/></svg>商店</button>
+<button id="labLink" hidden><svg><use href="#bot"/></svg>工坊</button>
+</nav>
 <footer><span id="saved"></span><span id="count"></span></footer>
 <dialog id="modal"><h2>游戏设置</h2><p>进度保存在当前浏览器。关闭游戏后暂停赚钱。</p>
 <label><input type="checkbox" id="motion"> 减少动画</label><div><button id="restart">重新开始</button><button id="close">返回游戏</button></div></dialog>

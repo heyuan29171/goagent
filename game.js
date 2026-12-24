@@ -62,16 +62,19 @@ function card(id,verb,owned){
   b.textContent=owned?(id==="plugin"?"\u2713 \u5df2\u6ee1\u7ea7":"\u2713 \u5df2\u89e3\u9501"):
     !ok?"\u672a\u5f00\u653e":verb+" "+price(id)+" \u5143";
   b.title=ok&&b.disabled?"\u8fd8\u5dee "+(price(id)-g.cash)+" \u5143":"";
+  if(b.title)b.innerHTML+="<small>"+b.title+"</small>";
+  if(id==="auto"&&owned)b.textContent=g.enabled?"\u2713 \u5df2\u5f00\u542f":"\u5df2\u8d2d\u4e70";
 }
 function draw(){
   const rate=clickPay();
   $("cash").textContent=g.cash.toLocaleString("zh-CN");
+  $("cash").classList.toggle("large",g.cash>=1000000);
   $("rate").textContent=rate;
   $("speed").textContent=g.tokens?gross():0;
   $("gain").textContent="+"+rate+" \u5143";
   $("level").textContent="Lv."+g.level;
   $("effect").textContent=g.level<3?rate+" \u2192 "+(rate+1)+" \u5143 / \u6b21":rate+" \u5143 / \u6b21";
-  $("agentHint").textContent=g.ai?"\u6bcf\u79d2\u7528 1 Token\uff0c\u8d5a "+gross()+" \u5143":"\u5148\u89e3\u9501 \u5c0f\u7fbd\u6bdb";
+  $("agentHint").textContent=g.ai?"\u6bcf\u79d2\u7528 1 Token\uff0c\u8d5a "+gross()+" \u5143":"\u5148\u89e3\u9501 TRAY";
   $("autoHint").textContent=g.worked?"\u7528\u5b8c\u81ea\u52a8\u8865\u4e00\u5305\uff0c\u82b1 10 \u5143":"Agent \u9996\u6b21\u8d5a\u94b1\u540e\u5f00\u653e";
   card("plugin","\u5347\u7ea7",g.level===3);
   card("ai","\u89e3\u9501",g.ai);
@@ -84,7 +87,9 @@ function draw(){
   $("helper").classList.toggle("working",!!g.tokens);
   $("pack").textContent="\u4e70 10 Token \u00b7 10 \u5143";
   $("pack").disabled=g.cash<10;
+  if(g.cash<10&&!g.tokens)$("runtime").textContent="\u5df2\u505c\u5de5 \u00b7 \u8fd8\u5dee "+(10-g.cash)+" \u5143";
   $("switch").hidden=!g.auto;
+  $("autoState").textContent=g.enabled?"\u81ea\u52a8\u8865\u7ed9\u5df2\u5f00":"\u5f00\u542f\u81ea\u52a8\u8865\u7ed9";
   $("enabled").checked=g.enabled;
   $("aiMeter").hidden=!g.ai;
   $("aiMeter").textContent="AI \u8865\u5168 "+"\u25cf".repeat(g.progress)+"\u25cb".repeat(3-g.progress);
@@ -98,13 +103,18 @@ function draw(){
   const goal=(n,what)=>g.cash>=n?"\u53ef\u4ee5"+what+"\u5566\uff01":"\u518d\u8d5a "+(n-g.cash)+" \u5143\u5c31\u80fd"+what+"\u3002";
   $("hint").textContent=!g.clicks?"\u70b9\u51fb\u7535\u8111\u5c4f\u5e55\u5199\u4ee3\u7801\uff0c\u8d5a\u5230\u4f60\u7684\u7b2c\u4e00\u5757\u94b1\uff01":
     !g.level&&!g.ai?goal(10,"\u5347\u7ea7\u7f16\u8f91\u5668\u63d2\u4ef6"):
-    !g.ai?goal(90,"\u89e3\u9501 \u5c0f\u7fbd\u6bdb\uff0c\u4f53\u9a8c AI \u8865\u5168"):
+    !g.ai?goal(90,"\u89e3\u9501 TRAY\uff0c\u4f53\u9a8c AI \u8865\u5168"):
     !g.agent?goal(240,"\u89e3\u9501 Agent \u52a9\u624b"):
     !g.tokens?g.cash<10?"\u70b9\u5c4f\u5e55\u518d\u8d5a "+(10-g.cash)+" \u5143\uff0c\u7ed9\u52a9\u624b\u4e70 Token\u3002":"\u5728\u7535\u8111\u4e0b\u65b9\u4e70\u4e00\u5305 Token\uff0c\u52a9\u624b\u5c31\u4f1a\u5f00\u5de5\u3002":
     !g.auto?goal(100,"\u5347\u7ea7\u81ea\u52a8\u4e70 Token"):
     !g.enabled?"\u6253\u5f00\u5de5\u4f4d\u4e0a\u7684\u81ea\u52a8\u4e70 Token \u5f00\u5173\uff0c\u52a9\u624b\u5c31\u80fd\u4e00\u76f4\u5de5\u4f5c\u3002":
     "\u6bcf\u5305\u80fd\u7528 10 \u79d2\uff0c\u6263\u9664\u8865\u7ed9\u8d39\u540e\u51c0\u8d5a 80 \u5143\u3002";
   updateLab();
+  $("quickPay").textContent="+"+rate;
+  $("labLink").hidden=!g.auto;
+  $("deskText").textContent=g.agent?"Token "+g.tokens:"\u5de5\u4f5c\u53f0";
+  $("shopLink").classList.toggle("available",["plugin","ai","agent","auto"].some(id=>!$(id).disabled));
+  $("labLink").classList.toggle("available",!$("acquire").disabled);
   document.body.classList.toggle("reduced",g.reduced);
   save();
 }
@@ -165,6 +175,10 @@ for(const id of ["plugin","ai","agent","auto","pack"]){
     }
     notify({plugin:"\u63d2\u4ef6\u5347\u7ea7\uff01\u6bcf\u6b21\u70b9\u51fb\u591a\u8d5a 1 \u5143",ai:"AI \u8865\u5168\u5df2\u5f00\u542f",agent:"\u52a9\u624b\u6765\u4e86\uff01\u4e70\u5305 Token \u5427",auto:"\u8bf7\u5728\u5de5\u4f4d\u5f00\u542f\u81ea\u52a8\u8865\u7ed9",pack:"+10 Token \u00b7 \u221210 \u5143"}[id]);
     draw();
+    if(id==="agent"||id==="auto"){
+      $("supply").scrollIntoView({block:"nearest"});
+      if(matchMedia("(max-width:850px)").matches)$("supply").scrollIntoView({block:"center"});
+    }
   };
 }
 $("enabled").onchange=e=>{
@@ -189,6 +203,22 @@ $("restart").onclick=()=>{
   draw();
 };
 bindLab();
+$("quickCode").onclick=()=>{
+  $("code").click();
+  if(!g.reduced&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    $("cash").animate([{color:"#bd5314",transform:"scale(1.2)"},{color:"inherit",transform:"scale(1)"}],{duration:220});
+  }
+};
+$("deskLink").onclick=()=>{
+  if(g.agent)$("supply").scrollIntoView({block:"center"});
+  else window.scrollTo(0,0);
+};
+for(const page of ["shop","lab"]){
+  $(page+"Link").onclick=()=>{
+    $(page+"Tab").click();
+    document.querySelector("aside").scrollIntoView({block:"start"});
+  };
+}
 next=performance.now()+1000;
 draw();
 setInterval(tick,80);

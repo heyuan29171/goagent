@@ -33,15 +33,15 @@
 
 | 档 | 游戏名 | 原型版本 | 综合分 | 基础净收入（元/秒） |
 | --- | --- | --- | ---: | ---: |
-| 1 | 芽团鼠 | 豆包 Seed2.0 Mini | 未取到 | 14 |
-| 2 | 焰尾狐 | Grok 4.7 Xhigh | 34 | 24 |
-| 3 | 织网蛛 | GLM-5.4 Max | 37 | 40 |
-| 4 | 云翎雀 | Qwen4 Max | 39 | 68 |
-| 5 | 深灯鲸 | DeepSeek V4.1 Flash 1214 Max | 40 | 116 |
-| 6 | 积木龟 | MiniMax-M4 Max | 43 | 196 |
-| 7 | 月牙兔 | Kimi K3.2 Flash Max | 44 | 332 |
-| 8 | 晴昼狮 | GPT-6.3 Astra Max | 61 | 564 |
-| 9 | 星轨鹿 | Claude Fable 5.2 Max, Default Fallback | 62 | 960 |
+| 1 | 逗包 | 豆包 Seed2.0 Mini | 未取到 | 14 |
+| 2 | Grox | Grok 4.7 Xhigh | 34 | 24 |
+| 3 | 智普 | GLM-5.4 Max | 37 | 40 |
+| 4 | 千闻 | Qwen4 Max | 39 | 68 |
+| 5 | DeepPeek | DeepSeek V4.1 Flash 1214 Max | 40 | 116 |
+| 6 | MiniMix | MiniMax-M4 Max | 43 | 196 |
+| 7 | Kiwi | Kimi K3.2 Flash Max | 44 | 332 |
+| 8 | GPD | GPT-6.3 Astra Max | 61 | 564 |
+| 9 | Klaude | Claude Fable 5.2 Max, Default Fallback | 62 | 960 |
 
 [SWE-bench Verified](https://www.swebench.com/verified.html) 和 [Terminal-Bench](https://www.tbench.ai/?version=2.0) 给了修复问题、运行测试和长任务的关卡灵感。两榜的工具环境和参测版本有差异，未把通过率混进综合分。项目用进度条模拟，玩家无需实际编程。
 
