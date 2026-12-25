@@ -269,6 +269,11 @@ with sync_playwright() as w:
  p.clock.fast_forward(2000)
  p.screenshot(path=out/"phone.png")
  tap("settings")
+ star=p.locator("#githubStar")
+ assert star.is_visible() and star.get_attribute("href")=="https://github.com/heyuan29171/goagent"
+ assert star.get_attribute("target")=="_blank" and "noopener" in star.get_attribute("rel")
+ assert star.bounding_box()["height"]>=44
+ capture()
  tap("close")
  for _ in range(10):tap("quickCode")
  check(10)
