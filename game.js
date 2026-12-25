@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
+const host=typeof gameHost==="undefined"?null:gameHost;
 const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
   continues:0,version:10,cloud:true,cycle:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
@@ -11,7 +12,7 @@ for(const p of perks)initial[p.key]=false;
 const costs = [10,30,90];
 let g = {...initial};
 try {
-  const saved=JSON.parse(localStorage.getItem(saveKey));
+  const saved=host?host.saved:JSON.parse(localStorage.getItem(saveKey));
   const data = {...initial,...saved};
   if(saved && saved.restored===undefined)data.restored=2+data.clicks+data.bonus+data.worked;
   if(saved && saved.world===undefined){
@@ -77,8 +78,13 @@ try {
     data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 && data.cycle<180 && data.clients<=6 && data.contextTokens<=60000 && data.contextUsed<=5 &&
     (!data.tier||data.agent) && (!data.idle||data.tier>=3)) g=data;
 } catch {}
+if(host&&host.saved!==undefined&&!g.savedAt)throw new Error("Invalid save");
 function save(){
   g.savedAt=Date.now();
+  if(host){
+    host.save({...g,cash:String(g.cash)});
+    return;
+  }
   try {
     localStorage.setItem(saveKey,JSON.stringify({...g,cash:String(g.cash)}));
     $("saved").textContent="\u2713 \u5df2\u81ea\u52a8\u4fdd\u5b58\u5230\u672c\u673a";
@@ -255,7 +261,10 @@ $("settings").onclick=()=>{
 $("motion").onchange=e=>{g.reduced=e.target.checked;draw()};
 $("close").onclick=()=>$("modal").close();
 $("restart").onclick=()=>{
-  if(!confirm("\u6e05\u7a7a\u5f53\u524d\u8fdb\u5ea6\uff0c\u4ece\u7b2c\u4e00\u884c\u4ee3\u7801\u91cd\u65b0\u5f00\u59cb\uff1f"))return;
+  if(host)return host.confirmRestart(restartGame);
+  if(confirm("\u6e05\u7a7a\u5f53\u524d\u8fdb\u5ea6\uff0c\u4ece\u7b2c\u4e00\u884c\u4ee3\u7801\u91cd\u65b0\u5f00\u59cb\uff1f"))restartGame();
+};
+function restartGame(){
   g={...initial,reduced:g.reduced};
   recent.length=0;
   $("awayResult").hidden=true;
@@ -265,7 +274,7 @@ $("restart").onclick=()=>{
   $("modal").close();
   notify("\u65b0\u7684\u4e00\u5929\u5f00\u59cb\u5566\uff01");
   draw();
-};
+}
 bindLab();
 bindViewer();
 bindChat();
@@ -281,5 +290,6 @@ $("deskLink").onclick=()=>g.agent?openTab("fuel"):window.scrollTo(0,0);
 $("shopLink").onclick=()=>openTab("shop");
 $("labLink").onclick=()=>openTab("agents");
 bindAway();
+if(host)host.bind(pauseGame,()=>{if(away&&!document.hidden)resumeGame()});
 resumeGame();
 setInterval(tick,80);
