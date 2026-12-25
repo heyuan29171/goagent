@@ -15,7 +15,7 @@ const context = vm.createContext({
   setTimeout(){},clearTimeout(){},setInterval(){},
   localStorage:{getItem(){return null},setItem(){}}
 });
-for(const file of ['lab.js','team.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js'])
+for(const file of ['lab.js','team.js','abilities.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js'])
   vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),context);
 const {tick,draw,fee,net,state} = vm.runInContext(`({
   tick,draw,fee,net,state:()=>g={...initial,level:2,ai:true,agent:true,worked:12,
@@ -35,10 +35,11 @@ for(let level=0;level<=11;level++){
   migrateSources(g);
   assert(production()>=(level?2**(level-1):0));
 }
-const {upgrade,minRank,crewStats,dps}=vm.runInContext('({upgrade,minRank,crewStats,dps})',context);
+const {upgrade,minRank,crewStats,dps,perks,buyAbility,participating}=vm.runInContext('({upgrade,minRank,crewStats,dps,perks,buyAbility,participating})',context);
 for(let i=0;i<10;i++){
   const g=state();
   g.tier=i;
+  g.gateway=true;
   for(let k=0;k<=i;k++)g['rank'+k]=40;
   for(const s of sources)if(availableSource(s)&&!s.event)g[s.id]=4;
   assert(production()>=crewStats().people);
@@ -46,6 +47,7 @@ for(let i=0;i<10;i++){
   if(i)assert(vm.runInContext("output("+i+")===10n*output("+(i-1)+")",context));
 }
 let launch;
+const starts={};
 for(const route of ['passive','managed','active']){
   const g=state(), times=[];
   now=0;
@@ -63,6 +65,9 @@ for(const route of ['passive','managed','active']){
       if(g.tier>=6&&!nodes.burst.disabled&&!nodes.burst.hidden)nodes.burst.onclick();
     }
     assert(g.cash>=0 && g.tokens===0);
+    if(route!=='passive'){
+      for(const p of perks)if(buyAbility(p))assert(!buyAbility(p));
+    }
     if(production()<=crewStats().people)improveSupply(g);
     else if(g['rank'+g.tier]<minRank(g.tier))upgrade(g.tier,1);
     draw();
@@ -75,15 +80,19 @@ for(const route of ['passive','managed','active']){
     }
   }
   assert(g.launched && times.length===10);
-  if(route==='managed'){opening=now/1000+59+7;launch={...g};}
+  starts[route]={...g,elapsed:now/1000+66};
+  if(route==='managed'){
+    opening=now/1000+59+7;
+    assert(perks.every(p=>g[p.key]));
+  }
   console.log(route,times.join(' + '),'=',now/1000,'s');
 }
 // Carry the same team and production into the space campaign.
 const sim=vm.runInContext(`({workTick,crewStats,ready,upgradeCost,
   trainingPrice,production,worlds,finished,scale,upgrade,settleAway})`,context);
-for(const route of ['flagship','mixed']){
+for(const route of ['flagship','mixed','active']){
   const g=state();
-  Object.assign(g,launch);
+  Object.assign(g,starts[route==='flagship'?'passive':route==='mixed'?'managed':'active']);
   now=0;
   const times=[];
   let elapsed=0;
@@ -98,7 +107,7 @@ for(const route of ['flagship','mixed']){
         g.free-=sim.trainingPrice();g.tech++;
       }
       const candidates=(route==='mixed'?[9,8,7,6,5,4,3,2,1]:[9])
-        .filter(i=>g['rank'+i]<40);
+        .filter(i=>participating(i)&&g['rank'+i]<40);
       candidates.sort((a,b)=>Number(sim.upgradeCost(a))/dps(a,1)-Number(sim.upgradeCost(b))/dps(b,1));
       const i=candidates[0];
       if(i&&sim.upgradeCost(i)<=g.cash){
@@ -114,6 +123,7 @@ for(const route of ['flagship','mixed']){
   }
   assert(g.victory);
   console.log(route,times.join(' + '),'=',now/1000,'s',sim.crewStats(),g.tech);
+  console.log('campaign',route,now/1000+g.elapsed);
   if(route==='mixed'){
     console.log("total",now/1000+opening);
     assert(Math.abs(now/1000+opening-36000)<1800);
@@ -121,7 +131,7 @@ for(const route of ['flagship','mixed']){
 }
 for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   for(const tokens of [0,1,12,100]){
-    const seed={...state(),tier:5,rank1:2,rank4:1,free:factory?free:0,
+    const seed={...state(),tier:5,rank1:2,rank4:1,rank5:2,gateway:true,double5:true,free:factory?free:0,
       factory:Math.min(4,factory),server:factory===8?1:0,keys:2,cache:1,tokens,cash:0n};
     const run=Object.assign(state(),seed);
     const full=sim.crewStats();
@@ -133,3 +143,32 @@ for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   }
 }
 console.log('40 offline comparisons passed');
+{
+  const g=Object.assign(state(),{tier:9,world:12,tech:10,cash:10n**25n});
+  for(let i=0;i<=9;i++)g['rank'+i]=40;
+  assert.equal(crewStats().people,40);
+  assert(!buyAbility(perks[2]));
+  for(const [i,n] of [80,160,400].entries()){
+    assert(buyAbility(perks[i]));
+    assert.equal(crewStats().people,n);
+  }
+  const base=crewStats();
+  for(const p of perks.slice(3)){
+    assert(buyAbility(p));
+    const wallet=g.cash;
+    assert(!buyAbility(p));
+    assert.equal(g.cash,wallet);
+  }
+  const boosted=crewStats();
+  assert.equal(boosted.pay,base.pay*2n);
+  assert.equal(boosted.work,base.work);
+  assert.equal(boosted.people,base.people);
+  assert.equal(crewStats(1).work,dps(9,1));
+  assert.equal(crewStats(0).pay,0n);
+  g.solo=true;
+  assert.equal(crewStats().people,40);
+  assert.equal(crewStats().pay,crewStats(40).pay);
+  g.solo=false;
+  assert.deepEqual(crewStats(),boosted);
+  console.log("Maximum ranks, one-time purchases and dispatch checks passed");
+}

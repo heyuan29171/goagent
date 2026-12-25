@@ -2,11 +2,12 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  continues:0,version:5,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,
+  continues:0,version:6,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
 for(const s of sources)initial[s.id]=0;
+for(const p of perks)initial[p.key]=false;
 const costs = [10,30,90];
 let g = {...initial};
 try {
@@ -41,6 +42,10 @@ try {
   if(saved&&(saved.version??1)<5){
     data.programFrom=Math.max(11,2+data.clicks+data.bonus+data.worked);
     data.version=5;
+  }
+  if(saved&&(saved.version??1)<6){
+    for(const p of collaboration)data[p.key]=data.tier>=p.tier;
+    data.version=6;
   }
   data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;
   data.bank=0;
@@ -243,6 +248,7 @@ bindLab();
 bindViewer();
 bindChat();
 bindTeam();
+bindAbilities();
 $("quickCode").onclick=()=>{
   $("code").click();
   if(!g.reduced&&!matchMedia("(prefers-reduced-motion: reduce)").matches){

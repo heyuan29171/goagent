@@ -24,7 +24,12 @@ const sourceRate=s=>s.id==="pool"?Math.floor(crewStats().people/4):s.unit;
 const supplyCurve={factory:[0,1,4,12,40],server:[0,6,16,32,60],farm:[0,20,48,96,160]};
 const supplyAt=(s,lv)=>supplyCurve[s.id]?.[lv]??sourceRate(s)*lv;
 const production=()=>sources.reduce((sum,s)=>sum+(s.event||!g[s.id]?0:supplyAt(s,g[s.id])),0);
-const capacity=()=>Math.max(120*production(),120*g.keys+300*g.cache+1600*g.recycle);
+// Reserve space for the whole installed fleet. Standby must not erase stock.
+const capacity=()=>{
+  const installed=crewStats(Infinity,-1,0,10).people;
+  const extra=g.pool*(Math.floor(installed/4)-Math.floor(crewStats().people/4));
+  return Math.max(120*(production()+extra),120*g.keys+300*g.cache+1600*g.recycle);
+};
 const sourcePrice=s=>Math.ceil(s.base*(supplyCurve[s.id]?2:4)**g[s.id]);
 const availableSource=s=>g.agent&&(stage()>=s.at||g[s.id]>0);
 function buySource(s){

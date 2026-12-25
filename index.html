@@ -64,7 +64,14 @@
 </details>
 </div></div>
 </div>
-<nav id="views" hidden><button id="agentsTab">Agent</button><button id="fuelTab">Token 来源</button><button id="shopTab">插件</button></nav>
+<nav id="views" hidden><button id="agentsTab">Agent</button><button id="abilitiesTab">能力</button><button id="fuelTab">Token 来源</button><button id="shopTab">插件</button></nav>
+<div class="panel purple" id="abilities" hidden>
+<h2>一次性能力</h2>
+<div class="guide"><b id="abilityStatus"></b>
+<label id="soloSwitch" hidden><input type="checkbox" id="solo">只开主力，节省 Token</label>
+<p>每项只买一次。换新工具后，旧工具保留等级和专精。</p></div>
+<div id="perks"></div>
+</div>
 <div class="panel mint" id="agents" hidden>
 <h2>升级 Agent <label><input id="bulk" type="checkbox">最多升 10 级</label></h2>
 <p class="guide" id="capacity"></p>
@@ -111,6 +118,7 @@
 </dialog>
 <script src="lab.js"></script>
 <script src="team.js"></script>
+<script src="abilities.js"></script>
 <script src="tokens.js"></script>
 <script src="away.js"></script>
 <script src="programs.js"></script>

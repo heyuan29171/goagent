@@ -258,6 +258,17 @@ aside>.panel{flex:none}
   #roster h3{font-size:14px}
 }
 #roster .shortfall{display:block;font-size:12px;font-weight:bold;color:#a23c20}
+#perks{display:flex;flex-direction:column;max-height:455px;overflow:auto;scrollbar-width:thin}
+#perks article{flex:none;padding:13px 0;margin:0 14px}
+#perks h3{font-size:15px}
+#perks small{font-size:12px;color:#654692;line-height:1.55}
+#perks button{min-width:92px;padding:4px 7px;max-width:40%;overflow-wrap:anywhere}
+#perks button small{color:inherit}
+#soloSwitch{display:flex;align-items:center;min-height:44px;color:var(--ink)}
+#roster .standby b{color:#85778c}
+#roster .standby button{background:#e7dbff}
+#views #fuelTab{flex:1.5}
+@media(max-width:850px){#perks{max-height:none}#views button{padding:0 2px}#perks button{min-width:76px}}
 #roster article>div{min-width:0}
 #roster article button{max-width:43%;overflow-wrap:anywhere}
 .guide{margin:0;padding:10px 16px;font-size:13px;background:#f0f9f6;color:#405b57}
