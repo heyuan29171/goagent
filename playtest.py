@@ -93,17 +93,17 @@ with sync_playwright() as w:
  click("buy-cli")
  assert p.evaluate("crewStats().work===18&&crewStats().people===9")
  amount=p.evaluate("String(g.cash)")
- assert "\u53ef\u7701" in p.evaluate("previewTime(0)")
+ assert "216" in p.evaluate("previewEffect(0)")
  click("buy-orders",2)
- assert "+8%" in p.inner_text("#boost")
+ assert p.is_hidden("#boost")
  assert int(amount)-int(p.evaluate("String(g.cash)"))==1080
- assert p.evaluate("crewStats().work===19&&crewStats().pay===234n")
+ assert p.evaluate("crewStats().work===18&&crewStats().pay===378n")
  click("solo")
  assert p.evaluate("crewStats().work===10&&crewStats().pay===90n")
  assert p.is_hidden("#boost")
  click("solo")
  p.reload()
- assert p.evaluate("g.cli&&g.orders&&!g.solo&&crewStats().pay===234n")
+ assert p.evaluate("g.cli&&g.orders&&!g.solo&&crewStats().pay===378n")
  assert p.evaluate("output(1)===90n&&output(9)===9000000000n")
  assert "/" not in p.inner_text("#eta")
  click("fuelTab")
@@ -178,6 +178,12 @@ with sync_playwright() as w:
  p.screenshot(path=out/"fuel.png",full_page=True)
  for i in range(1,13):
   assert p.evaluate("g.world")==i
+  assert p.evaluate("g.done>0")
+  if i>1:assert p.evaluate("g.done===reuse(target(9,g.world-1),target(9))")
+  if i==1:
+   p.clock.fast_forward(50000)
+   assert p.evaluate("g.compiles===2&&g.charge===20")
+   assert p.is_visible("#boost")
   if i==2:
    click("orbit")
    assert p.evaluate("g.orbit===1")
@@ -191,7 +197,11 @@ with sync_playwright() as w:
  Object.assign(old,{version:7,done:worldGoals[11]*10300000,victory:false});
  localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/2&&g.version===8")
+ assert p.evaluate("g.done===target(9)/2&&g.version===9")
+ p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
+ Object.assign(old,{version:8,done:target(9)/2});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
+ p.reload()
+ assert p.evaluate("g.done===target(9)/2&&g.version===9")
  p.evaluate("()=>{advance(target(9));draw()}")
  click("acquire")
  assert p.evaluate("g.victory")

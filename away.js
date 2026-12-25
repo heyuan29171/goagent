@@ -20,11 +20,26 @@ function settleAway(ms){
   }
   while(left>0){
     if(!prod&&!g.tokens&&!g.free)break;
+    // Batch only until the tick before a queue or inventory event.
+    let batch=left;
+    if(!ready()&&g.idle){
+      if(specialized(6))batch=Math.min(batch,49-g.charge);
+      if(specialized(4)&&g.world&&g.tech===10&&g.warps<5){
+        const need=60000+60*full.people-g.free;
+        if(need<=0)batch=0;
+        else if(prod>full.people)batch=Math.min(batch,Math.ceil(need/(prod-full.people))-1);
+      }
+    }
+    if(batch<=0){
+      workTick(-Infinity,full);
+      left--;
+      continue;
+    }
     const demand=Math.max(0,full.people-prod);
     if(demand){
       if(!g.free&&!g.tokens&&prod<full.people){
         const run=crewStats(prod);
-        credit(run,left);
+        credit(run,batch);
         continue;
       }
       workTick(-Infinity,full);
@@ -32,7 +47,7 @@ function settleAway(ms){
       continue;
     }
     // At steady production we can account for many ticks in one operation.
-    const n=left;
+    const n=batch;
     g.free=Math.min(capacity()-full.people,g.free+n*(prod-full.people));
     credit(full,n);
   }

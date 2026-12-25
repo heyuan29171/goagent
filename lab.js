@@ -57,16 +57,16 @@ function updateLab(){
   const finishAt=specialized(9)?reviewGoal(target(i)):target(i);
   const seconds=live.work?Math.ceil((finishAt-g.done)/live.work):0;
   const eta=seconds<60?seconds+" \u79d2":seconds<3600?Math.ceil(seconds/60)+" \u5206":fmt(seconds/3600)+" \u5c0f\u65f6";
-  $("eta").textContent=i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":"\u7ea6 "+eta;
+  $("eta").textContent=i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":"\u6309\u57fa\u7840\u901f\u5ea6\u7ea6 "+eta;
   $("warp").hidden=!g.world||g.tech<10||ready();
   $("warp").disabled=g.free<60000||g.warps>=5;
-  $("warp").textContent=g.warps>=5?"\u8dc3\u8fc1\u6b21\u6570\u7528\u5b8c":"\u8dc3\u8fc1 +2% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
+  $("warp").textContent=g.warps>=5?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(specialized(4)&&g.idle?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +2% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
   $("pair").classList.toggle("selected",!g.idle);
   $("idle").classList.toggle("selected",g.idle);
   $("explain").textContent=g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002";
   $("burst").hidden=i<6||ready();
   $("burst").disabled=g.charge<25||!live.work;
-  $("burst").textContent=g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":
+  $("burst").textContent=(specialized(6)&&g.idle)?"\u6258\u7ba1\u8fde\u7f16 \u00b7 "+g.charge+"/50 \u79d2":g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":
     "\u7f16\u8bd1 \u00d7"+Math.floor(g.charge/25)+" \u00b7 \u672c\u6b21\u63a8\u8fdb 10 \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165";
   $("offer").textContent=end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
     "\u89e3\u9501 "+toolNames[i+1];
@@ -85,6 +85,17 @@ function updateLab(){
     finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(BigInt(fee(i))-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
     "\u7ed9 Agent \u5347\u7ea7\uff0c\u63d0\u9ad8 DPS\u3002\u591a\u4f59\u7684 Token \u53ef\u4ee5\u7528\u4e8e\u7814\u53d1\u3002";
 }
+function compileBatch(live,count,time){
+  if(!live.work||g.charge<count*25||ready())return 0n;
+  g.charge-=count*25;
+  g.compiles+=count;
+  advance(count*10*live.work);
+  const reward=BigInt(count*10)*live.pay;
+  g.cash+=reward;
+  if(time>performance.now()-5000)recent.push({time,amount:reward});
+  earnTokens(800*g.recycle*count);
+  return reward;
+}
 function bindLab(){
   for(const id of ["pair","idle"])$(id).onclick=()=>{
     tick();
@@ -96,12 +107,7 @@ function bindLab(){
     if(g.charge<25||ready()||g.tier<6)return;
     const live=crewStats(g.tokens+g.free+production());
     if(!live.work)return;
-    g.charge-=25;
-    advance(10*live.work);
-    const reward=10n*live.pay;
-    changeCash(reward);
-    const recovered=earnTokens(800*g.recycle);
-    if(recovered)float("+"+recovered+" T",50,50);
+    const reward=compileBatch(live,1,performance.now());
 
     notify("\u5e76\u884c\u7f16\u8bd1\u5b8c\u6210 +"+fmt(reward)+" \u5143");
     draw();
@@ -110,12 +116,15 @@ function bindLab(){
     tick();
     if(!g.agent||!rankReady()||!ready()||finished())return;
     if(g.tier!==9&&g.cash<fee(g.tier))return;
-    const recovered=specialized(2)?15n*crewStats(g.tokens+g.free+production()).pay:0n;
+    const previous=target(g.tier);
+    const indexed=specialized(7),extracting=specialized(1);
+    const recovered=specialized(2)?120n*crewStats(g.tokens+g.free+production()).pay:0n;
     if(recovered){
       changeCash(recovered);
       float("\u6f0f\u5355 +"+fmt(recovered),55,65);
     }
     g.reasonSteps=0;
+    g.compiles=0;
     if(g.tier===9){
       g.launched=true;
       if(g.world===worlds.length)g.victory=true;
@@ -134,6 +143,10 @@ function bindLab(){
       g["start"+g.tier]=2+g.clicks+g.bonus+g.worked;
       g.done=g.charge=0;
       notify(delegating()&&g.tier===5?"DeepPeek Harness \u5df2\u63a5\u624b\u3002\u4f60\u53ea\u7ba1\u53d1\u201c\u7ee7\u7eed\u201d\u3002":toolNames[g.tier]+" \u5df2\u5c31\u7eea");
+    }
+    if(!finished()){
+      if(indexed)advance(reuse(previous,target(g.tier)));
+      if(extracting)earnTokens(Math.floor(capacity()/2));
     }
     draw();
   };

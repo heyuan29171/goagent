@@ -24,7 +24,7 @@ const sourceRate=s=>s.id==="pool"?Math.floor(crewStats().people/4):s.unit;
 const supplyCurve={factory:[0,1,4,12,40],server:[0,6,16,32,60],farm:[0,20,48,96,160]};
 const supplyAt=(s,lv)=>supplyCurve[s.id]?.[lv]??sourceRate(s)*lv;
 const rawProduction=()=>sources.reduce((sum,s)=>sum+(s.event||!g[s.id]?0:supplyAt(s,g[s.id])),0);
-const inventoryBoost=base=>Math.min(30,Math.floor(base/5));
+const inventoryBoost=base=>Math.min(100,Math.floor(base/2));
 const production=()=>{
   const base=rawProduction();
   return base+(specialized(4)?inventoryBoost(base):0);
@@ -34,7 +34,7 @@ const capacity=()=>{
   const installed=crewStats(Infinity,-1,0,10).people;
   const extra=g.pool*(Math.floor(installed/4)-Math.floor(crewStats().people/4));
   const base=rawProduction()+extra;
-  return Math.max(120*(base+(g.inventory?inventoryBoost(base):0)),120*g.keys+300*g.cache+1600*g.recycle+(g.extract?180:0));
+  return Math.max(120*(base+(g.inventory?inventoryBoost(base):0)),120*g.keys+300*g.cache+1600*g.recycle+(g.extract?450:0));
 };
 const sourcePrice=s=>Math.ceil(s.base*(supplyCurve[s.id]?2:4)**g[s.id]);
 const availableSource=s=>g.agent&&(stage()>=s.at||g[s.id]>0);
