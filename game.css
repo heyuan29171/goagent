@@ -95,6 +95,12 @@ dialog::backdrop{background:#27233c80}
 #runCode,#showBuild,#factory{background:#abf2d8}
 #warp{width:100%;margin-top:10px;font-size:13px}
 #warp:enabled{background:#dfceff}
+#cloudPanel{margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:14px;background:#e5f5ff;font-size:13px}
+#cloudPanel label{display:inline-flex;align-items:center;min-height:44px;font-weight:bold;cursor:pointer}
+#cloud{accent-color:#6849ae;width:19px;height:19px;margin-right:6px}
+#cloudTimer{float:right;line-height:44px}
+#cloudPanel p{margin:0 0 5px}
+#cloudPanel small{display:block;line-height:1.55}
 #showBuild{width:100%;margin-top:10px}
 .stats>div{min-width:0}
 .stats b{overflow-wrap:anywhere}

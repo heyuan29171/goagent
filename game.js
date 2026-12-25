@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  continues:0,version:9,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
+  continues:0,version:10,cloud:true,cycle:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -62,10 +62,11 @@ try {
     }
     data.version=8;
   }
-  if(saved&&saved.version===8&&data.world){
+  if(saved&&[8,9].includes(saved.version)&&data.world){
     data.done=Math.round(data.done/(worldGoals[data.world-1]*46600000)*target(data.tier,data.world));
   }
-  data.version=9;
+  if(saved&&saved.version<10&&data.orders)data.clients=Math.min(6,data.tier+data.world);
+  data.version=10;
   if(data.review&&data.tier===9&&data.done>=reviewGoal(target(9,data.world)))data.done=target(9,data.world);
   data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;
   data.bank=0;
@@ -73,7 +74,7 @@ try {
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
     data.world<=worlds.length && sources.every(s=>data[s.id]<=4) && data.tech<=10 &&
-    data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 &&
+    data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 && data.cycle<180 && data.clients<=6 && data.contextTokens<=60000 && data.contextUsed<=5 &&
     (!data.tier||data.agent) && (!data.idle||data.tier>=3)) g=data;
 } catch {}
 function save(){

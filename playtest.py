@@ -168,6 +168,16 @@ with sync_playwright() as w:
  assert p.evaluate("g.launched")
  p.reload()
  assert p.evaluate("g.launched")
+ p.set_viewport_size({"width":375,"height":812})
+ assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+ assert p.is_visible("#cloudPanel") and p.is_checked("#cloud")
+ click("cloud")
+ assert p.evaluate("!g.cloud")
+ p.reload()
+ assert not p.is_checked("#cloud")
+ p.set_viewport_size({"width":1366,"height":768})
+ click("cloud")
+ assert p.evaluate("g.cloud")
  click("fuelTab")
  click("pool")
  assert p.evaluate("g.pool===1")
@@ -179,7 +189,7 @@ with sync_playwright() as w:
  for i in range(1,13):
   assert p.evaluate("g.world")==i
   assert p.evaluate("g.done>0")
-  if i>1:assert p.evaluate("g.done===reuse(target(9,g.world-1),target(9))")
+  if i>1:assert p.evaluate("g.done===reuse(target(9,g.world-1),target(9))+g.contextUsed*target(9)/100")
   if i==1:
    p.clock.fast_forward(50000)
    assert p.evaluate("g.compiles===2&&g.charge===20")
@@ -197,11 +207,15 @@ with sync_playwright() as w:
  Object.assign(old,{version:7,done:worldGoals[11]*10300000,victory:false});
  localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/2&&g.version===9")
+ assert p.evaluate("g.done===target(9)/2&&g.version===10")
  p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
- Object.assign(old,{version:8,done:target(9)/2});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
+ Object.assign(old,{version:8,done:worldGoals[11]*23300000});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/2&&g.version===9")
+ assert p.evaluate("g.done===target(9)/2&&g.version===10")
+ p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
+ Object.assign(old,{version:9,done:worldGoals[11]*11650000});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
+ p.reload()
+ assert p.evaluate("g.done===target(9)/4&&g.version===10")
  p.evaluate("()=>{advance(target(9));draw()}")
  click("acquire")
  assert p.evaluate("g.victory")
@@ -233,7 +247,7 @@ with sync_playwright() as w:
  tap("viewCode");tap("runCode");tap("exitViewer")
  p.evaluate("()=>{Object.assign(g,{orbit:4,tech:10,free:120000,victory:false,done:0});draw()}")
  click("warp")
- assert p.evaluate("g.free===60000&&g.warps===1&&g.done===target(9)/50")
+ assert p.evaluate("g.free===60000&&g.warps===1&&g.done===target(9)/100")
  p.evaluate("pauseGame()")
  p.evaluate("""()=>{const old={agent:true,ai:true,auto:true,enabled:true,cash:5000,tier:2,team1:2,team2:1,worked:15};localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()

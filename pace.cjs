@@ -19,13 +19,14 @@ const code=['lab.js','team.js','abilities.js','tokens.js','away.js','programs.js
   .map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const sim=vm.runInContext(`(()=>{${code}
   // Advance real transactions without rendering thousands of offscreen frames.
+  showProfit=()=>{recent.length=0};
   draw=()=>{
     $("acquire").disabled=finished()||!rankReady()||!ready()||(g.tier<9&&g.cash<fee(g.tier));
     $("burst").disabled=g.charge<25||ready();
     $("burst").hidden=g.tier<6;
     showProfit(performance.now());
   };
-  return {sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources,
+  return {cloudQuote,sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources,
   upgrade,minRank,crewStats,dps,perks,buyAbility,participating,workTick,ready,upgradeCost,target,reviewGoal,
   trainingPrice,worlds,finished,scale,settleAway,output,advance,
   resetClock:t=>{next=t;currentTab="fuel"},
@@ -57,7 +58,9 @@ for(let i=0;i<10;i++){
 }
 const starts={};
 const variants=process.argv.includes('--compare')?Array.from({length:10},(_,i)=>'omit'+i):[];
-for(const route of ['passive','partial','cheap','managed','active',...variants]){
+const routes=['passive','partial','cheap','managed','active',...variants,...variants.map(v=>'active'+v)];
+for(const route of routes){
+  const active=route.startsWith('active');
   const g=state(), times=[];
   now=0;
   sim.resetClock(1000);
@@ -67,15 +70,15 @@ for(const route of ['passive','partial','cheap','managed','active',...variants])
     now+=1000;
     tick();
     elapsed++;
-    if(route!=='active' && g.tier>=3&&!g.idle)nodes.idle.onclick();
-    if(route==='active'){
+    if(!active && g.tier>=3&&!g.idle)nodes.idle.onclick();
+    if(active){
       nodes.code.onclick({});
       nodes.code.onclick({});
       if(g.tier>=6&&!nodes.burst.disabled&&!nodes.burst.hidden)nodes.burst.onclick();
     }
     assert(g.cash>=0 && g.tokens===0);
     for(const p of perks){
-      if(route==='omit'+p.tool)continue;
+      if(route.endsWith('omit'+p.tool))continue;
       if(route==='passive'&&!p.slots)continue;
       if(route==='partial'&&!p.slots&&p.tool%2)continue;
       if(route==='cheap'&&!p.slots&&p.tool>=5)continue;
@@ -93,8 +96,8 @@ for(const route of ['passive','partial','cheap','managed','active',...variants])
   }
   assert(g.launched && times.length===10);
   starts[route]={...g,elapsed:now/1000+66};
-  if(route==='managed'){
-    assert(perks.every(p=>g[p.key]));
+  if(route==='managed'||active||route.includes('omit')){
+    for(const p of perks)assert.equal(g[p.key],!route.endsWith('omit'+p.tool),route+' '+p.key);
   }
   console.log(route,times.join(' + '),'=',now/1000,'s');
 }
@@ -102,24 +105,24 @@ for(const route of ['passive','partial','cheap','managed','active',...variants])
 // workTick is advanced explicitly below. Don't replay it on button clicks.
 sim.resetClock(Infinity);
 const totals={};
-for(const route of ['passive','partial','cheap','managed','bulk','active',...variants]){
+for(const route of [...routes,'bulk','noCloud','unlimited']){
+  const active=route.startsWith('active');
   const g=state();
-  Object.assign(g,starts[route==='bulk'?'managed':route]);
+  Object.assign(g,starts[route]??starts.managed);
   now=0;
+  if(route==="noCloud")g.cloud=false;
   const times=[];
   let elapsed=0;
   for(let t=0;t<=300000&&!sim.finished();){
-    // Use the same batched work ticks as offline settlement, at online speed.
-    const goal=g.review?sim.reviewGoal(sim.target(9)):sim.target(9);
-    const seconds=Math.ceil((goal-g.done)/sim.crewStats().work);
-    const tapping=route==='active'&&elapsed<25;
-    const step=Math.max(1,Math.min(60-t%60,seconds,tapping?1:route==='active'?25-t%25:60));
-    sim.settleAway(step*2000);
-    now+=1000*step;
-    t+=step;
-    elapsed+=step;
+    // Stop on the actual completion tick, including mid-minute events.
+    const tapping=active&&elapsed<25;
+    if(route==='unlimited')g.cash=10n**36n;
+    sim.workTick(-Infinity,crewStats());
+    now+=1000;
+    t++;
+    elapsed++;
     if(tapping){nodes.code.onclick({});nodes.code.onclick({});}
-    if(route==='active'&&g.charge>=25)nodes.burst.onclick();
+    if(active&&g.charge>=25)nodes.burst.onclick();
     if(t%60===0){
       improveSupply(g);
       if(route==='bulk'){
@@ -137,7 +140,7 @@ for(const route of ['passive','partial','cheap','managed','bulk','active',...var
         sim.upgrade(i,10);
       }
     }
-    if(route==='active'&&g.tech===10&&g.free>=60000)nodes.warp.onclick();
+    if(active&&g.tech===10&&g.free>=60000)nodes.warp.onclick();
     assert(typeof g.cash==='bigint'&&g.cash>=0&&g.free>=0&&g.tokens>=0);
     if(sim.ready()){
       times.push(elapsed);elapsed=0;
@@ -148,7 +151,11 @@ for(const route of ['passive','partial','cheap','managed','bulk','active',...var
   console.log(route,times.join(' + '),'=',now/1000,'s',sim.crewStats(),g.tech);
   console.log('campaign',route,now/1000+g.elapsed);
   totals[route]=now/1000+g.elapsed;
-  if(route.startsWith('omit'))console.log('difference',route,totals[route]-totals.managed);
+  if(route.includes('omit')){
+    const delta=totals[route]-totals[active?'active':'managed'];
+    console.log('difference',route,delta);
+    assert(delta>=900&&delta<=5400,route+' outside specialty bounds: '+delta);
+  }
   if(route==='managed'||route==='bulk'){
     assert(Math.abs(totals[route]-36000)<1200);
   }
@@ -167,15 +174,15 @@ for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   }
 }
 console.log('40 offline comparisons passed');
-for(const ticks of [49,50,51,100,601,3500]){
+for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
   const seed={...state(),tier:9,world:12,rank9:40,rank6:4,rank4:5,
     gateway:true,tech:10,idle:true,split:true,inventory:true,review:true,
-    recycle:2,orbit:4,free:50000,charge:13};
+    reason:true,trace:true,tests:true,orders:true,extract:true,route:true,clients:6,recycle:2,orbit:4,free:50000,charge:13};
   const run=Object.assign(state(),seed),full=crewStats();
   for(let t=0;t<ticks;t++)sim.workTick(-Infinity,full);
   const slept=Object.assign(state(),seed);
   sim.settleAway(ticks*2000);
-  for(const key of ['cash','done','free','tokens','worked','charge','compiles','warps'])
+  for(const key of ['cash','done','free','tokens','worked','charge','compiles','warps','cycle','contextTokens','reasonSteps'])
     assert.equal(slept[key],run[key],key+' after '+ticks);
 }
 {
@@ -201,7 +208,7 @@ for(const ticks of [49,50,51,100,601,3500]){
   assert.equal(sim.upgradeCost(9,4),(price*60n+99n)/100n);
   assert.equal(sim.trainingPrice(),30*2**10);
   g.idle=true;
-  assert.equal(crewStats().pay,boosted.pay*2n);
+  assert.equal(crewStats().pay,boosted.pay+boosted.pay*45n/100n);
   g.idle=false;
   g.orbit=4;
   assert.equal(production(),1+1024+100);
@@ -226,12 +233,12 @@ for(const ticks of [49,50,51,100,601,3500]){
   for(let n=0;n<90;n++)nodes.code.onclick({});
   assert.equal(g.free,450);
   assert.equal(g.reasonSteps,50);
-  assert.equal(g.done,5*Math.floor(goal/50));
+  assert.equal(g.done,5*Math.floor(goal/100*1.6));
   const before=g.done;
   for(let j=0;j<3;j++)nodes.burst.onclick();
-  assert.equal(g.done-before,20*crewStats().work);
+  assert.equal(g.done-before,6*crewStats().work);
   assert.equal(g.charge,0);
-  g.done=Math.ceil(goal*.85)-1;
+  g.done=sim.reviewGoal(goal)-1;
   assert(!sim.ready());
   sim.advance(1);
   assert(sim.ready());
@@ -242,4 +249,28 @@ for(const ticks of [49,50,51,100,601,3500]){
   assert.equal(g.world,2);
   assert.equal(g.reasonSteps,0);
   console.log("Action limits, review and delivery checks passed");
+}
+
+{
+  const g=Object.assign(state(),{tier:9,world:12,rank9:40,orbit:4});
+  const run=crewStats(),reserve=60n*run.pay;
+  g.cash=reserve;
+  const {price,seconds}=sim.cloudQuote(run);
+  assert.equal(sim.cloudQuote(run).cost,0n);
+  g.cash+=price/2n;
+  assert.equal(sim.cloudQuote(run).work,seconds*run.work/2);
+  g.cash=price*2n;
+  sim.settleAway(119999);
+  assert.equal(g.cash,price*2n+59n*run.pay);
+  sim.settleAway(1);
+  assert.equal(g.cash,price+reserve);
+  assert.equal(g.done,(60+seconds)*run.work);
+  g.cloud=false;
+  sim.settleAway(120000);
+  assert.equal(g.cash,price+2n*reserve);
+  g.cloud=true;
+  sim.advance(sim.target(9));
+  sim.settleAway(120000);
+  assert.equal(g.cash,price+3n*reserve);
+  console.log('Cloud budget, fractional clock, pause and completion passed');
 }

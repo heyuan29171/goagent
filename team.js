@@ -69,8 +69,39 @@ function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
   return {people,work,
     pay:pay+(g.idle?pay*BigInt(routePercent())/100n:0n)};
 }
+function delegatedSeconds(){
+  let delegates=0;
+  if(specialized(8)){
+    for(let i=0;i<8;i++)if(participating(i)&&countAt(i)>=10)delegates++;
+  }
+  return Math.min(6,delegates);
+}
+// A fixed tariff per world and research level, independent of savings.
+function cloudQuote(run){
+  const price=output(9)*4800n;
+  const budget=g.cash-60n*run.pay;
+  const cost=budget<0n?0n:budget>price?price:budget;
+  const clients=specialized(0)?g.clients:0;
+  const seconds=14+clients+delegatedSeconds();
+  const work=Number(BigInt(run.work*seconds)*cost/price);
+  return {price,cost,work,seconds};
+}
+function collectOverflow(amount){
+  if(g.world&&specialized(1)&&amount>0)g.contextTokens=Math.min(60000,g.contextTokens+amount);
+}
+function campaignTick(run){
+  g.cycle=(g.cycle+1)%180;
+  if(g.cycle%60)return;
+  if(!g.cycle&&g.idle)reasoningStep(10);
+  if(g.cloud&&!ready()){
+    const {cost,work}=cloudQuote(run);
+    if(work){g.cash-=cost;advance(work);}
+  }
+}
 function workTick(time,full){
-  g.free=Math.min(capacity(),g.free+production());
+  const stock=g.free+production(),cap=capacity();
+  collectOverflow(stock-cap);
+  g.free=Math.min(cap,stock);
   const run=g.free+g.tokens>=full.people?full:crewStats(g.free+g.tokens);
   if(!run.people)return 0n;
   const local=Math.min(g.free,run.people);
@@ -82,6 +113,7 @@ function workTick(time,full){
   if(g.tier>=6&&!ready()&&g.charge<compileLimit())g.charge++;
   advance(run.work);
   g.worked+=run.people;
+  if(g.world&&!ready())campaignTick(run);
   if(!ready()&&g.idle){
     if(specialized(6)&&g.charge>=50)return run.pay+compileBatch(run,2,time);
     if(canAutoWarp(full))useWarp();
@@ -95,7 +127,7 @@ function useWarp(){
   if(!g.world||g.tech<10||ready()||g.free<60000||g.warps>=5)return;
   g.free-=60000;
   g.warps++;
-  advance(Math.ceil(target(g.tier)/50));
+  advance(Math.ceil(target(g.tier)/(specialized(4)?100:200)));
 }
 let currentTab="agents";
 function updateBadges(){
@@ -199,7 +231,7 @@ function showTeam(){
   const events=[];
   if(g.compiles)events.push("\u5df2\u7f16\u8bd1 "+g.compiles+" \u6b21");
   if(g.warps)events.push("\u8dc3\u8fc1 "+g.warps+"/5");
-  if(specialized(9))events.push("85% \u9a8c\u6536");
+  if(specialized(9))events.push("94% \u9a8c\u6536");
   $("boost").hidden=!events.length;
   $("boost").textContent=events.join(" \u00b7 ");
   $("runtime").textContent="\u4ea7 "+fmt(prod)+"/\u79d2 \u00b7 \u9700 "+fmt(full.people)+"/\u79d2";

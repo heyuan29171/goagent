@@ -18,17 +18,32 @@ const projects = [
 const power=i=>10**i;
 const minRank=i=>Math.min(15,8+i);
 const rankReady=()=>g.world>0||countAt(g.tier)>=minRank(g.tier);
-const target = (i,world=g.world) => world?worldGoals[world-1]*46600000:
+const target = (i,world=g.world) => world?worldGoals[world-1]*48600000:
   i?power(i)*minRank(i)*(240+75*i):0;
 const fee = i => net[i]*(200+100*i);
 const gross = () => crewStats().pay;
 const clickPay = () => (g.level+1 + (g.tier ? Math.floor(net[g.tier]/6) : 0))*scale();
 const ready = () => g.done >= target(g.tier);
 
+function testedPercent(){
+  let tested=0;
+  for(let i=0;i<=9;i++)if(participating(i)&&countAt(i)===40)tested++;
+  return Math.min(tested,5);
+}
 function advance(amount){
   if(!g.tier||amount<0)return;
   const goal=target(g.tier);
+  const before=g.done;
   g.done=Math.min(goal,g.done+amount);
+  // Each checkpoint fires once even when a single batch crosses several.
+  if(g.world){
+    for(const pct of [20,40,50,60,80]){
+      const checkpoint=goal/100*pct;
+      if(before<checkpoint&&g.done>=checkpoint&&specialized(pct===50?3:2)){
+        g.done=Math.min(goal,g.done+goal/100*(pct===50?testedPercent():1));
+      }
+    }
+  }
   if(specialized(9)&&g.done>=reviewGoal(goal))g.done=goal;
 }
 function updateLab(){
@@ -45,6 +60,15 @@ function updateLab(){
   if(!g.agent)return;
   const [title,brief]=g.world?worlds[g.world-1]:projects[i].slice(2);
   const full=crewStats(),live=crewStats(g.free+g.tokens+production());
+  $("cloudPanel").hidden=!g.world||finished();
+  if(g.world&&!finished()){
+    const quote=cloudQuote(live);
+    $("cloud").checked=g.cloud;
+    $("cloudTimer").textContent=ready()?"已停租":!g.cloud?"已关闭":!live.work?"等 Token":(60-g.cycle%60)+" 秒后结算";
+    $("cloudInfo").textContent="每工作 60 秒最多花 "+fmt(quote.price)+" 元，推进 "+quote.seconds+" 秒。预留 60 秒收入，钱少就按比例租。";
+    const context=specialized(1)?" · 下关压缩包 +"+Math.floor(g.contextTokens/12000)+"%":"";
+    $("cloudDetail").textContent=(g.cloud&&!ready()&&live.work?"按当前余额可租 "+fmt(quote.cost)+" 元，推进 "+fmt(quote.work)+" 格":"暂停时不扣费")+context;
+  }
   const shortage=full.people-production();
   $("chapter").textContent=g.world?"\u661f\u9645 "+g.world+" / 12":"\u9879\u76ee "+i+" / 9";
   $("project").textContent=finished()?"\u2605 \u4f60\u5f81\u670d\u4e86\u5b87\u5b99\uff01":title;
@@ -60,14 +84,14 @@ function updateLab(){
   $("eta").textContent=i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":"\u6309\u57fa\u7840\u901f\u5ea6\u7ea6 "+eta;
   $("warp").hidden=!g.world||g.tech<10||ready();
   $("warp").disabled=g.free<60000||g.warps>=5;
-  $("warp").textContent=g.warps>=5?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(specialized(4)&&g.idle?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +2% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
+  $("warp").textContent=g.warps>=5?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(specialized(4)&&g.idle?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +"+(specialized(4)?1:0.5)+"% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
   $("pair").classList.toggle("selected",!g.idle);
   $("idle").classList.toggle("selected",g.idle);
   $("explain").textContent=g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002";
   $("burst").hidden=i<6||ready();
   $("burst").disabled=g.charge<25||!live.work;
   $("burst").textContent=(specialized(6)&&g.idle)?"\u6258\u7ba1\u8fde\u7f16 \u00b7 "+g.charge+"/50 \u79d2":g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":
-    "\u7f16\u8bd1 \u00d7"+Math.floor(g.charge/25)+" \u00b7 \u672c\u6b21\u63a8\u8fdb 10 \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165";
+    "\u7f16\u8bd1 \u00d7"+Math.floor(g.charge/25)+" \u00b7 \u672c\u6b21\u63a8\u8fdb "+compileSeconds()+" \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165";
   $("offer").textContent=end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
     "\u89e3\u9501 "+toolNames[i+1];
   $("upgradeInfo").textContent=end?(finished()?"\u770b\u770b\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u3002":"\u5b8c\u6210\u9879\u76ee\u540e\u524d\u5f80\u4e0b\u4e00\u7ad9\u3002"):
@@ -89,8 +113,9 @@ function compileBatch(live,count,time){
   if(!live.work||g.charge<count*25||ready())return 0n;
   g.charge-=count*25;
   g.compiles+=count;
-  advance(count*10*live.work);
-  const reward=BigInt(count*10)*live.pay;
+  const seconds=count*compileSeconds();
+  advance(seconds*live.work);
+  const reward=BigInt(seconds)*live.pay;
   g.cash+=reward;
   if(time>performance.now()-5000)recent.push({time,amount:reward});
   earnTokens(800*g.recycle*count);
@@ -100,6 +125,12 @@ function bindLab(){
   for(const id of ["pair","idle"])$(id).onclick=()=>{
     tick();
     if(g.tier>=3)g.idle=id==="idle";
+    draw();
+  };
+  $("cloud").onchange=e=>{
+    const checked=e.target.checked;
+    tick();
+    g.cloud=checked;
     draw();
   };
   $("burst").onclick=()=>{
@@ -125,6 +156,8 @@ function bindLab(){
     }
     g.reasonSteps=0;
     g.compiles=0;
+    g.cycle=0;
+    if(specialized(0))g.clients=Math.min(6,g.clients+1);
     if(g.tier===9){
       g.launched=true;
       if(g.world===worlds.length)g.victory=true;
@@ -145,6 +178,9 @@ function bindLab(){
       notify(delegating()&&g.tier===5?"DeepPeek Harness \u5df2\u63a5\u624b\u3002\u4f60\u53ea\u7ba1\u53d1\u201c\u7ee7\u7eed\u201d\u3002":toolNames[g.tier]+" \u5df2\u5c31\u7eea");
     }
     if(!finished()){
+      g.contextUsed=extracting?Math.floor(g.contextTokens/12000):0;
+      g.contextTokens=0;
+      if(g.contextUsed)advance(target(g.tier)/100*g.contextUsed);
       if(indexed)advance(reuse(previous,target(g.tier)));
       if(extracting)earnTokens(Math.floor(capacity()/2));
     }
