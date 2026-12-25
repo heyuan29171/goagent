@@ -13,12 +13,11 @@ function settleAway(ms){
     if(demand){
       if(!g.free&&!g.tokens&&prod<full.people){
         const run=crewStats(prod);
-        const n=Math.min(left,Math.floor(1e15/run.pay));
-        g.cash+=run.pay*n;
+        const n=left;
+        g.cash+=run.pay*BigInt(n);
         advance(run.work*n);
         g.worked+=run.people*n;
         left-=n;
-        bankCash();
         continue;
       }
       workTick(-Infinity,full);
@@ -26,10 +25,9 @@ function settleAway(ms){
       continue;
     }
     // At steady production we can account for many ticks in one operation.
-    const n=Math.min(left,Math.floor(1e15/full.pay));
+    const n=left;
     g.free=Math.min(capacity()-full.people,g.free+n*(prod-full.people));
-    g.cash+=full.pay*n;
-    bankCash();
+    g.cash+=full.pay*BigInt(n);
     advance(n*full.work);
     g.worked+=n*full.people;
     left-=n;
@@ -41,14 +39,14 @@ function settleAway(ms){
 }
 function resumeGame(){
   const diff=Date.now()-g.savedAt;
-  const start=g.bank*1e15+g.cash;
+  const start=g.cash;
   const work=g.savedAt?settleAway(diff):0;
   next=performance.now()+1000;
   away=false;
   draw();
   if(work&&diff>=10000){
     $("awayResult").hidden=false;
-    $("awayResult").textContent="\u79bb\u7ebf\u534a\u901f \u00b7 \u5b8c\u6210 "+fmt(work)+" \u884c \u00b7 \u94b1\u5305\u53d8\u5316 +"+fmt(g.bank*1e15+g.cash-start)+" \u5143\u3000\u00d7";
+    $("awayResult").textContent="\u79bb\u7ebf\u534a\u901f \u00b7 \u5b8c\u6210 "+fmt(work)+" \u884c \u00b7 \u94b1\u5305\u53d8\u5316 +"+fmt(g.cash-start)+" \u5143\u3000\u00d7";
   }
 }
 function pauseGame(){

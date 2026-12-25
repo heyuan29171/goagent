@@ -33,6 +33,10 @@ with sync_playwright() as w:
   assert p.inner_text("#stock")==f"{t} Token"
  capture()
  click("code");check(1)
+ assert p.inner_text("#hintTitle").startswith("2 / 8")
+ assert p.inner_text("#topic")=="Vibe Coding"
+ click("history")
+ assert p.is_visible("#dialogue")
  click("viewCode");click("runCode")
  assert p.inner_text("#consoleOut")=="Hello, world!"
  click("exitViewer")
@@ -81,6 +85,8 @@ with sync_playwright() as w:
  assert p.evaluate("g.rank0===8&&production()===40")
  click("acquire")
  assert p.evaluate("g.rank1===1&&crewStats().work===18")
+ assert p.evaluate("output(1)===90n&&output(9)===9000000000n")
+ assert "/" not in p.inner_text("#eta")
  click("fuelTab")
  click("keys",2);click("cache")
  assert p.evaluate("g.keys===2&&g.cache===1")
@@ -141,16 +147,21 @@ with sync_playwright() as w:
   p.evaluate("()=>{settleAway(2000*(Math.ceil((target(g.tier)-g.done)/crewStats().work)+1));draw()}")
   click("acquire")
  assert p.evaluate("g.victory")
+ p.evaluate("()=>{g.cash=100000000000000000001n;draw()}")
+ p.reload()
+ assert p.evaluate("g.cash===100000000000000000001n")
+ assert p.evaluate("fmt(9999)==='9999' && fmt(10000).startsWith('1') && fmt(100000000).startsWith('1')")
  click("showBuild");click("runCode")
- assert "synced:" in p.inner_text("#consoleOut")
+ assert "synced:" not in p.inner_text("#consoleOut")
+ assert len(set(p.inner_text("#consoleOut").splitlines()))>12
  p.screenshot(path=out/"runner.png")
  p.select_option("#jump",index=1)
  click("runCode")
- assert "unique:" in p.inner_text("#consoleOut")
+ assert len(set(p.inner_text("#consoleOut").splitlines()))>10
  click("exitViewer")
  p.reload()
  assert p.evaluate("g.victory&&g.rank8===15&&g.tech===1")
- p.evaluate("""()=>{Object.assign(g,{cash:10,free:0,tech:10,level:3});
+ p.evaluate("""()=>{Object.assign(g,{cash:10n,free:0,tech:10,level:3});
  for(const s of sources)g[s.id]=4;draw()}""")
  assert badges()==[]
  p.evaluate("()=>{g.tech=0;g.free=60;draw()}")

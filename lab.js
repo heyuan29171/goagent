@@ -1,6 +1,6 @@
 "use strict";
 // Base net income per second. A pack costs 10 and powers ten work ticks.
-const net = [8,14,24,40,68,116,196,332,564,960];
+const net = Array.from({length:10},(_,i)=>8*10**i);
 const projects = [
   ["\ud83e\udd16","\u57fa\u7840 Agent","\u542f\u52a8\u5de5\u4f5c\u53f0","\u624b\u52a8\u5199\u4ee3\u7801\u6216\u8fd0\u884c Agent\uff0c\u6512\u591f 1,600 \u5143\u89e3\u9501\u9017\u5305\u3002"],
   ["\ud83c\udf31","\u9017\u5305","\u6211\u7684\u7b2c\u4e00\u4e2a\u5c0f\u722c\u866b","\u4ece\u6a21\u62df\u7f51\u9875\u91c7\u96c6\u56fe\u4e66\u6807\u9898\uff0c\u53bb\u6389\u91cd\u590d\u8bb0\u5f55\u3002"],
@@ -45,12 +45,13 @@ function updateLab(){
   $("project").textContent=finished()?"\u2605 \u4f60\u5f81\u670d\u4e86\u5b87\u5b99\uff01":title;
   $("brief").textContent=finished()?"\u4ece\u4e00\u4e2a\u5c0f\u722c\u866b\uff0c\u5230\u6574\u4e2a\u5b87\u5b99\u90fd\u5728\u8fd0\u884c\u4f60\u7684\u4ee3\u7801\u3002":brief;
   $("bar").max=i?target(i):fee(0);
-  $("bar").value=i?g.done:g.cash;
-  $("steps").textContent=i?"\u9879\u76ee\u8fdb\u5ea6 "+fmt(g.done)+" / "+fmt(target(i)):
-    "\u5de5\u574a\u8d44\u91d1 "+Math.min(g.cash,fee(0))+" / "+fee(0)+" \u5143";
+  $("bar").value=i?g.done:Math.min(Number(g.cash),fee(0));
+  $("steps").textContent=i?(ready()?"\u4ea4\u4ed8 "+fmt(target(i))+" \u683c":"\u8fd8\u5dee "+fmt(target(i)-g.done)+" \u683c"):
+    "\u5de5\u574a\u8d44\u91d1 "+fmt(Math.min(Number(g.cash),fee(0)))+" / "+fmt(fee(0))+" \u5143";
   $("tools").hidden=i<3;
-  $("eta").textContent=!i?"":ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":"\u5f53\u524d "+live.work+" / "+full.work+" DPS";
-  if(g.world&&!ready()&&live.work)$("eta").textContent+=" \u00b7 \u7ea6 "+Math.ceil((target(i)-g.done)/live.work/60)+" \u5206";
+  const seconds=live.work?Math.ceil((target(i)-g.done)/live.work):0;
+  const eta=seconds<60?seconds+" \u79d2":seconds<3600?Math.ceil(seconds/60)+" \u5206":fmt(seconds/3600)+" \u5c0f\u65f6";
+  $("eta").textContent=i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":"\u7ea6 "+eta;
   $("warp").hidden=!g.world||g.tech<10||ready();
   $("warp").disabled=g.free<60000||g.warps>=5;
   $("warp").textContent=g.warps>=5?"\u8dc3\u8fc1\u6b21\u6570\u7528\u5b8c":"\u8dc3\u8fc1 +2% \u00b7 6 \u4e07\u81ea\u4ea7 \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
@@ -63,8 +64,8 @@ function updateLab(){
   $("offer").textContent=end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
     "\u89e3\u9501 "+projects[i+1][1]+" Agent";
   $("upgradeInfo").textContent=end?(finished()?"\u770b\u770b\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u3002":"\u5b8c\u6210\u9879\u76ee\u540e\u524d\u5f80\u4e0b\u4e00\u7ad9\u3002"):
-    "Lv.1 \u00b7 +"+fmt(dps(i+1,1))+" DPS \u00b7 \u591a\u7528 1 Token/\u79d2";
-  if(!rankReady())$("upgradeInfo").textContent=projects[i][1]+" Lv."+countAt(i)+" / "+minRank(i);
+    "+"+fmt(dps(i+1,1))+" DPS \u00b7 +"+fmt(output(i+1))+" \u5143/\u79d2";
+  if(!rankReady())$("upgradeInfo").textContent=projects[i][1]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
   $("acquire").disabled=finished()||!rankReady()||!ready()||(!end&&g.cash<fee(i));
   $("acquire").textContent=end?(finished()?"\u5df2\u5b8c\u6210":g.world===worlds.length?"\u5f81\u670d\u5b87\u5b99":g.world?"\u7ee7\u7eed":"\u53d1\u5e03\u5c0f\u9547"):
     (ready()?"\u89e3\u9501":"\u5148\u5b8c\u6210\u9879\u76ee")+" \u00b7 "+fmt(fee(i))+" \u5143";
@@ -72,8 +73,8 @@ function updateLab(){
   $("hintTitle").textContent=shortage>0?"\u4ea7\u7ebf\u4e0d\u8db3":"\u4e0b\u4e00\u6b65";
   $("hint").textContent=shortage>0?
     "\u6bcf\u79d2\u8fd8\u5dee "+shortage+" Token\u3002\u5347\u7ea7\u4ea7\u7ebf\uff0c\u6216\u5148\u624b\u52a8\u4e70\u4e00\u5305\u3002":
-    !rankReady()?projects[i][1]+" Lv."+countAt(i)+" / "+minRank(i)+" \u00b7 \u5347\u7ea7\u5f53\u524d Agent":
-    finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(fee(i)-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
+    !rankReady()?projects[i][1]+" \u8fd8\u5dee "+(minRank(i)-countAt(i))+" \u7ea7\u3002\u6512\u591f "+fmt(upgradeCost(i))+" \u5143\u5c31\u80fd\u518d\u5347\u4e00\u7ea7\u3002":
+    finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(BigInt(fee(i))-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
     "\u7ed9 Agent \u5347\u7ea7\uff0c\u63d0\u9ad8 DPS\u3002\u591a\u4f59\u7684 Token \u53ef\u4ee5\u7528\u4e8e\u7814\u53d1\u3002";
 }
 function bindLab(){
@@ -88,12 +89,12 @@ function bindLab(){
     g.charge=0;
     const live=crewStats(g.tokens+g.free+production());
     advance(10*live.work);
-    const reward=10*(live.pay-live.people);
+    const reward=10n*live.pay;
     changeCash(reward);
     const recovered=earnTokens(800*g.recycle);
     if(recovered)float("+"+recovered+" T",50,50);
 
-    notify("\u5e76\u884c\u7f16\u8bd1\u5b8c\u6210 +"+reward+" \u5143");
+    notify("\u5e76\u884c\u7f16\u8bd1\u5b8c\u6210 +"+fmt(reward)+" \u5143");
     draw();
   };
   $("acquire").onclick=()=>{
@@ -111,7 +112,7 @@ function bindLab(){
       notify(finished()?"\u5b87\u5b99\u5df2\u5f81\u670d\uff01":"\u65b0\u9879\u76ee \u00b7 "+worlds[g.world-1][0]);
     }else{
       if(g.cash<fee(g.tier))return;
-      g.cash-=fee(g.tier);
+      g.cash-=BigInt(fee(g.tier));
       g.tier++;
       g["rank"+g.tier]=1;
       currentTab="agents";

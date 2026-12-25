@@ -1,8 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
-const initial = {cash:0,level:0,ai:false,agent:false,tokens:0,worked:0,
-  version:4,progress:0,clicks:0,bonus:0,reduced:false,
+const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
+  version:5,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -38,7 +38,13 @@ try {
     data.done=Math.round(data.done/old*target(i,data.world));
     data.version=4;
   }
-  if(data && Object.keys(initial).every(k=>typeof data[k] === typeof initial[k] &&
+  if(saved&&(saved.version??1)<5){
+    data.programFrom=Math.max(11,2+data.clicks+data.bonus+data.worked);
+    data.version=5;
+  }
+  data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;
+  data.bank=0;
+  if(data.cash>=0n && Object.keys(initial).filter(k=>k!=="cash").every(k=>typeof data[k] === typeof initial[k] &&
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
     data.world<=worlds.length && sources.every(s=>data[s.id]<=4) && data.tech<=10 &&
@@ -48,7 +54,7 @@ try {
 function save(){
   g.savedAt=Date.now();
   try {
-    localStorage.setItem(saveKey,JSON.stringify(g));
+    localStorage.setItem(saveKey,JSON.stringify({...g,cash:String(g.cash)}));
     $("saved").textContent="\u2713 \u5df2\u81ea\u52a8\u4fdd\u5b58\u5230\u672c\u673a";
   } catch { $("saved").textContent="\u6d4f\u89c8\u5668\u672a\u5141\u8bb8\u4fdd\u5b58\uff0c\u5173\u95ed\u540e\u8fdb\u5ea6\u4f1a\u4e22\u5931"; }
 }
@@ -93,19 +99,21 @@ function card(id,verb,owned){
   b.classList.toggle("done",owned);
   b.textContent=owned?(id==="plugin"?"\u2713 \u5df2\u6ee1\u7ea7":"\u2713 \u5df2\u89e3\u9501"):
     !ok?"\u672a\u5f00\u653e":verb+" "+price(id)+" \u5143";
-  b.title=ok&&b.disabled?"\u8fd8\u5dee "+(price(id)-g.cash)+" \u5143":"";
+  b.title=ok&&b.disabled?"\u8fd8\u5dee "+(price(id)-Number(g.cash))+" \u5143":"";
   if(b.title)b.innerHTML+="<small>"+b.title+"</small>";
 }
 // Charge one yuan per consumed Token, regardless of when it was bought.
 const recent=[];
 function changeCash(amount){
+  amount=BigInt(amount);
   g.cash+=amount;
   recent.push({time:performance.now(),amount});
 }
 function showProfit(now){
   while(recent.length&&recent[0].time<=now-5000)recent.shift();
-  const total=recent.reduce((sum,event)=>sum+event.amount,0);
-  const value=(total>0?"+":"")+(Math.abs(total)>=5000000?fmt(total/5):(total/5).toFixed(1));
+  const total=recent.reduce((sum,event)=>sum+event.amount,0n);
+  const mean=Number(total)/5;
+  const value=(total>0?"+":"")+(Math.abs(mean)>=10000?fmt(mean):mean.toFixed(1));
   const node=$("profit");
   if(node.textContent===value)return;
   node.textContent=value;
@@ -121,7 +129,7 @@ function draw(){
 
   $("gain").textContent="+"+fmt(rate)+" \u5143";
   $("level").textContent="Lv."+g.level;
-  $("effect").textContent=g.level<3?rate+" \u2192 "+(rate+scale())+" \u5143 / \u6b21":rate+" \u5143 / \u6b21";
+  $("effect").textContent=fmt(rate)+(g.level<3?" \u2192 "+fmt(rate+scale()):"")+" \u5143/\u6b21";
   $("agentHint").textContent=g.ai?"1 DPS \u00b7 \u6bcf\u79d2\u6d88\u8017 1 Token":"\u5148\u89e3\u9501 TRAY";
   card("plugin","\u5347\u7ea7",g.level===3);
   card("ai","\u89e3\u9501",g.ai);
@@ -134,21 +142,23 @@ function draw(){
   // The first two sample lines are already in the editor on day one.
   const lines=2+g.clicks+g.bonus+g.worked;
   const start=Math.max(0,lines-2);
-  $("source").innerHTML=[0,1,2].map(i=>'<span>'+String(start+i+1).padStart(2,"0")+'</span>'+
+  $("source").innerHTML=[0,1,2].map(i=>'<span>'+(lines>=10000?"&rsaquo;":String(start+i+1).padStart(2,"0"))+'</span>'+
     (start+i<lines?sourceLine(start+i):"")).join("\n");
-  $("count").textContent="\u624b\u5199 "+g.clicks+" \u884c \u00b7 AI "+g.bonus+" \u884c \u00b7 Agent "+g.worked+" \u884c";
+  $("count").textContent="\u624b\u5199 "+fmt(g.clicks)+" \u884c \u00b7 AI "+fmt(g.bonus)+" \u884c \u00b7 Agent "+fmt(g.worked)+" \u884c";
   updateLab();
   showTeam();
   $("quickPay").textContent="+"+fmt(rate);
   $("labLink").hidden=!g.agent;
   updateBadges();
+  guide();
+  showChat();
   document.body.classList.toggle("reduced",g.reduced);
   save();
 }
 let next=0;
 function pack(){
   if(!g.tokens&&!production()&&!g.free)next=performance.now()+1000;
-  g.cash-=10;
+  g.cash-=10n;
   g.tokens+=10;
 }
 function tick(){
@@ -157,7 +167,7 @@ function tick(){
   if(now<next)return showProfit(now);
   if(!g.tokens&&!production()&&!g.free){next=now+1000;return showProfit(now);}
   const full=crewStats();
-  let income=0;
+  let income=0n;
   while(next<=now){
     income+=workTick(next,full);
     next+=1000;
@@ -177,8 +187,8 @@ $("code").onclick=e=>{
   const rate=clickPay();
   changeCash(rate*(extra?2:1));
   const rect=$("scene").getBoundingClientRect();
-  float("+"+rate,e.detail?(e.clientX-rect.left)*100/rect.width:50,e.detail?(e.clientY-rect.top)*100/rect.height:50);
-  if(extra)float("AI +"+rate,72,42);
+  float("+"+fmt(rate),e.detail?(e.clientX-rect.left)*100/rect.width:50,e.detail?(e.clientY-rect.top)*100/rect.height:50);
+  if(extra)float("AI +"+fmt(rate),72,42);
   draw();
 };
 for(const id of ["plugin","ai","agent","pack"]){
@@ -187,7 +197,7 @@ for(const id of ["plugin","ai","agent","pack"]){
     if(!unlocked(id)||g.cash<price(id))return;
     if(id==="pack")pack();
     else{
-      g.cash-=price(id);
+      g.cash-=BigInt(price(id));
       if(id==="plugin")g.level++;
       else if(id==="agent"){
         g.agent=true;
@@ -220,6 +230,7 @@ $("restart").onclick=()=>{
 };
 bindLab();
 bindViewer();
+bindChat();
 bindTeam();
 $("quickCode").onclick=()=>{
   $("code").click();

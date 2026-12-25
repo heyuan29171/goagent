@@ -30,7 +30,7 @@ const availableSource=s=>g.agent&&(stage()>=s.at||g[s.id]>0);
 function buySource(s){
   if(!availableSource(s)||g[s.id]>=4||g.cash<sourcePrice(s))return false;
   if(!production()&&!g.free&&!g.tokens)next=performance.now()+1000;
-  g.cash-=sourcePrice(s);
+  g.cash-=BigInt(sourcePrice(s));
   g[s.id]++;
   return true;
 }

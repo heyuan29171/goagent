@@ -211,6 +211,25 @@ aside>.panel{flex:none}
 #acquire{width:auto;margin:0;min-width:102px;padding:0 7px;font-size:13px}
 #tools summary{font-size:13px;font-weight:bold;cursor:pointer;padding:10px 0 2px;color:#694faa}
 #views button{font-size:14px;min-width:0;position:relative}
+#guideBox.early{order:-3;border-color:#805926}
+#chat{margin-top:16px;padding:7px 15px 13px;background:#fffefa;border:var(--edge);border-radius:18px;box-shadow:var(--shade)}
+#chat>div{display:flex;align-items:center;gap:9px}
+#topic{color:#5e4888;background:#eee6ff;padding:4px 8px;font-size:12px;border-radius:9px;font-weight:bold}
+#history{margin-left:auto;color:#654e91;background:transparent;border:0;box-shadow:none;font-size:13px;padding:0 4px}
+#dialogue{white-space:pre-line;font-size:14px;color:#453d5a;margin:0;line-height:1.7}
+@media(max-width:850px){
+  main:has(#chat){display:flex;flex-direction:column}
+  #chat{order:0}
+  main:has(#guideBox.early) #chat{order:3}
+  #chat b{font-size:13px}
+  #chat{padding:5px 10px 10px}
+  .stats>div,.stats>div>div{min-width:0}
+}
+.suggested{outline:3px solid #fa9828;outline-offset:3px}
+#code.suggested{outline:none}
+#code.suggested .cta{box-shadow:0 .65cqw #da9040,0 0 0 .5cqw #fff1b9}
+#roster article{overflow-wrap:anywhere}
+#steps,#eta{min-width:0}
 #views button.available:before{content:"";position:absolute;right:-3px;top:-5px;width:12px;height:12px;border-radius:50%;background:#ff557f;border:2px solid var(--ink);box-shadow:inset 2px 2px #ffb5be,0 0 0 2px #f6f3ff;pointer-events:none}
 #views .warning:not(.selected){background:#ffe6cf}
 #views .warning:after{content:"!";background:#cd513b;border-radius:50%;color:white;padding:0 5px}

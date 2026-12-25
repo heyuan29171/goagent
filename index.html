@@ -26,7 +26,7 @@
 <div class="stats">
 <div><svg><use href="#coin"/></svg><div>钱包<b><span id="cash">0</span> 元</b></div></div>
 <div><svg><use href="#pointer"/></svg><div>手动收入<b><span id="rate">1</span> 元/次</b></div></div>
-<div><svg><use href="#chip"/></svg><div>当前 DPS<b><span id="speed">0</span> 格/秒</b></div></div>
+<div><svg><use href="#chip"/></svg><div>项目速度<b><span id="speed">0</span> DPS</b></div></div>
 <span class="profitLine" title="（最近 5 秒的收入 − 实际消耗的 Token 成本）÷ 5">秒薪 <strong id="profit">0.0</strong> 元/秒</span>
 </div>
 <div class="scene" id="scene">
@@ -45,6 +45,7 @@
 <button id="supplyLink">升级产线</button>
 </div>
 <div id="message" role="status"></div>
+<div id="chat"><div><b>小屋群聊</b><span id="topic"></span><button id="history">上一条</button></div><p id="dialogue"></p></div>
 </section>
 <aside>
 <div id="lab" hidden>
@@ -88,7 +89,7 @@
 <article><svg><use href="#plug"/></svg><div><h3>编辑器插件 <em id="level"></em></h3><p id="effect"></p></div><button id="plugin"></button></article>
 </div>
 </div>
-<div class="tip"><b>★　<span id="hintTitle">下一步</span></b><span id="hint"></span></div>
+<div class="tip" id="guideBox"><b>★　<span id="hintTitle">下一步</span></b><span id="hint"></span></div>
 </aside>
 </main>
 <nav id="dock" aria-label="快捷操作">
@@ -112,7 +113,10 @@
 <script src="team.js"></script>
 <script src="tokens.js"></script>
 <script src="away.js"></script>
+<script src="programs.js"></script>
 <script src="runner.js"></script>
+<script src="banter.js"></script>
+<script src="guide.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

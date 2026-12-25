@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const nodes = {};
 function element(id) {
   return nodes[id] ??= {
-    classList:{toggle(){}},style:{setProperty(){}},getBoundingClientRect(){return {}}
+    classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},getBoundingClientRect(){return {}}
   };
 }
 let now = 0;
@@ -15,7 +15,7 @@ const context = vm.createContext({
   setTimeout(){},clearTimeout(){},setInterval(){},
   localStorage:{getItem(){return null},setItem(){}}
 });
-for(const file of ['lab.js','team.js','tokens.js','away.js','runner.js','game.js'])
+for(const file of ['lab.js','team.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js'])
   vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),context);
 const {tick,draw,fee,net,state} = vm.runInContext(`({
   tick,draw,fee,net,state:()=>g={...initial,level:2,ai:true,agent:true,worked:12,
@@ -43,6 +43,7 @@ for(let i=0;i<10;i++){
   for(const s of sources)if(availableSource(s)&&!s.event)g[s.id]=4;
   assert(production()>=crewStats().people);
   if(i)assert.equal(dps(i,1),10*dps(i-1,1));
+  if(i)assert(vm.runInContext("output("+i+")===10n*output("+(i-1)+")",context));
 }
 let launch;
 for(const route of ['passive','managed','active']){
@@ -98,13 +99,13 @@ for(const route of ['flagship','mixed']){
       }
       const candidates=(route==='mixed'?[9,8,7,6,5,4,3,2,1]:[9])
         .filter(i=>g['rank'+i]<40);
-      candidates.sort((a,b)=>sim.upgradeCost(a)/dps(a,1)-sim.upgradeCost(b)/dps(b,1));
+      candidates.sort((a,b)=>Number(sim.upgradeCost(a))/dps(a,1)-Number(sim.upgradeCost(b))/dps(b,1));
       const i=candidates[0];
       if(i&&sim.upgradeCost(i)<=g.cash){
         sim.upgrade(i,10);
       }
     }
-    assert(Number.isSafeInteger(g.cash)&&g.cash>=0&&g.free>=0&&g.tokens>=0);
+    assert(typeof g.cash==='bigint'&&g.cash>=0&&g.free>=0&&g.tokens>=0);
     if(sim.ready()){
       times.push(elapsed);elapsed=0;
       if(g.world===sim.worlds.length)g.victory=true;
@@ -121,7 +122,7 @@ for(const route of ['flagship','mixed']){
 for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   for(const tokens of [0,1,12,100]){
     const seed={...state(),tier:5,rank1:2,rank4:1,free:factory?free:0,
-      factory:Math.min(4,factory),server:factory===8?1:0,keys:2,cache:1,tokens,cash:0};
+      factory:Math.min(4,factory),server:factory===8?1:0,keys:2,cache:1,tokens,cash:0n};
     const run=Object.assign(state(),seed);
     const full=sim.crewStats();
     for(let t=0;t<120;t++)sim.workTick(-Infinity,full);

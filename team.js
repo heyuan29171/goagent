@@ -18,11 +18,11 @@ const worldGoals=[125000,970000,3250000,6000000,9240000,12900000,
   17000000,21100000,25100000,28800000,32800000,37500000];
 const finished=()=>g.world===worlds.length&&g.victory;
 const scale=()=>Math.round(1.5**g.world*2**g.tech);
-const output=i=>Math.round(net[i]*1.5**g.world)*2**g.tech;
+const output=i=>BigInt(Math.round(9*1.5**g.world)*2**g.tech)*BigInt(power(i));
 const countAt=i=>g["rank"+i];
-const upgradeCost=(i,rank=countAt(i))=>Math.ceil(net[i]*(15-i)*1.55**(rank-1));
+const upgradeCost=(i,rank=countAt(i))=>BigInt(Math.ceil((15-i)*1.55**(rank-1)))*BigInt(net[i]);
 function quote(i,limit=1){
-  let cost=0,n=0;
+  let cost=0n,n=0;
   const rank=countAt(i);
   if(i>g.tier||!rank)return {cost,n};
   while(n<limit&&rank+n<40){
@@ -36,56 +36,48 @@ function quote(i,limit=1){
 function upgrade(i,limit){
   const {cost,n}=quote(i,limit);
   if(!n||cost>g.cash)return false;
-  g.cash-=cost;
+  g.cash-=BigInt(cost);
   g["rank"+i]+=n;
-  bankCash();
   return true;
 }
 const trainingPrice=()=>60*2**g.tech;
-function fmt(n){
-  if(Math.abs(n)<1000000)return n.toLocaleString("zh-CN");
-  const [unit,label]=Math.abs(n)>=1e12?[1e12,"\u4e07\u4ebf"]:Math.abs(n)>=1e8?[1e8,"\u4ebf"]:[1e4,"\u4e07"];
-  return +(n/unit).toFixed(2)+label;
+// One Chinese unit per four digits. Round only for display.
+const units=["","\u4e07","\u4ebf","\u4e07\u4ebf","\u4eac","\u5793","\u79ed","\u7a70","\u6c9f","\u6da7","\u6b63","\u8f7d"];
+function fmt(value){
+  const n=Number(value);
+  if(!Number.isFinite(n))throw new RangeError("Invalid display value");
+  let amount=Math.abs(n),index=0;
+  while(amount>=10000&&index<units.length-1){amount/=10000;index++;}
+  if(amount>=9999.995&&index<units.length-1){amount=1;index++;}
+  return (n<0?"-":"")+Number(amount.toFixed(2))+units[index];
 }
-// Keep operating cash exact even after a long absence. Each reserve unit
-// represents a quadrillion yuan. Individual purchases cost less than one unit.
-function bankCash(){
-  const unit=1e15;
-  if(g.cash>=4*unit){
-    const move=Math.floor(g.cash/unit)-1;
-    g.bank+=move;
-    g.cash-=move*unit;
-  }
-  if(g.bank&&g.cash<unit){g.cash+=unit;g.bank--;}
-}
-const wallet=()=>fmt(g.cash+g.bank*1e15);
+const wallet=()=>fmt(g.cash);
 // One active level needs one Token per second. Rounding per model keeps
 // the DPS shown on each upgrade card additive and independent of other ranks.
 const dps=(i,rank=countAt(i))=>Math.floor(rank*power(i)*(5+g.tech)/5);
 function crewStats(limit=Infinity,preview=-1,extra=0){
-  let people=0,pay=0,work=0;
+  let people=0,pay=0n,work=0;
   for(let i=g.tier;i>=0&&people<limit;i--){
     const n=Math.min(countAt(i)+(i===preview?extra:0),limit-people);
     people+=n;
-    pay+=n*output(i);
+    pay+=BigInt(n)*output(i);
     work+=dps(i,n);
   }
-  return {people,work,pay:pay+(g.idle?Math.floor(pay/4):0)+people};
+  return {people,work,pay:pay+(g.idle?pay/4n:0n)};
 }
 function workTick(time,full){
   g.free=Math.min(capacity(),g.free+production());
   const run=g.free+g.tokens>=full.people?full:crewStats(g.free+g.tokens);
-  if(!run.people)return 0;
+  if(!run.people)return 0n;
   const local=Math.min(g.free,run.people);
   const paid=run.people-local;
   g.free-=local;
   g.tokens-=paid;
   g.cash+=run.pay;
-  if(time>performance.now()-5000)recent.push({time,amount:run.pay-paid});
+  if(time>performance.now()-5000)recent.push({time,amount:run.pay-BigInt(paid)});
   if(g.tier>=6&&!ready())g.charge=Math.min(25,g.charge+1);
   advance(run.work);
   g.worked+=run.people;
-  bankCash();
   return run.pay;
 }
 let currentTab="agents";
@@ -115,6 +107,7 @@ function renderRanks(full){
     roster.replaceChildren();
     for(let i=g.tier;i>=0;i--){
       const row=document.createElement("article");
+      if(i===0)row.id="firstRank";
       row.innerHTML='<div><h3></h3><b></b><p></p><span class="shortfall"></span></div><button></button>';
       row.querySelector("button").onclick=()=>{
         tick();
@@ -159,17 +152,17 @@ function showTeam(){
   const active=crewStats(stock+prod);
   const short=full.people-prod;
   $("speed").textContent=fmt(active.work);
-  $("runtime").textContent="\u4ea7 "+prod+"/\u79d2 \u00b7 \u9700 "+full.people+"/\u79d2";
+  $("runtime").textContent="\u4ea7 "+fmt(prod)+"/\u79d2 \u00b7 \u9700 "+fmt(full.people)+"/\u79d2";
   $("supply").classList.toggle("short",short>0);
   $("supplyLink").textContent=short>0?"\u8865\u5145\u4ea7\u80fd":"\u7ba1\u7406\u4ea7\u7ebf";
   $("fuelTab").classList.toggle("warning",short>0);
   $("helper").classList.toggle("working",active.work>0);
-  $("bubble").textContent=!active.work?"\u7b49 Token":fmt(active.work)+" DPS";
+  $("bubble").textContent=!active.work?"\u7b49 Token":active.work<full.work?"\u4f9b\u7ed9\u4e0d\u8db3":"\u5de5\u4f5c\u4e2d\u266a";
   $("capacity").textContent="DPS \u662f\u6bcf\u79d2\u63a8\u8fdb\u7684\u9879\u76ee\u683c\u6570\u3002"+(short>0?
     "\u4ea7\u91cf\u4e0d\u8db3\uff0c\u5e93\u5b58\u8017\u5c3d\u540e\u4f18\u5148\u8fd0\u884c\u9ad8\u9636\u6a21\u578b\u3002":"\u6bcf\u5347 1 \u7ea7\u591a\u7528 1 Token/\u79d2\u3002");
   if(tab==="fuel")renderSources();
-  $("balance").textContent=short>0?"\u6bcf\u79d2\u7f3a "+short+"\uff0c\u5e93\u5b58\u53ef\u652f\u6491 "+Math.floor(stock/short)+" \u79d2\u3002":"\u6bcf\u79d2\u7ed3\u4f59 "+(-short)+" Token";
-  $("techLevel").textContent="\u5168\u961f\u7814\u53d1 \u00b7 Lv."+g.tech;
+  $("balance").textContent=short>0?"\u6bcf\u79d2\u7f3a "+short+" Token \u00b7 \u8fd8\u80fd\u6ee1\u4f9b "+fmt(Math.floor(stock/short))+" \u79d2":"\u6bcf\u79d2\u7ed3\u4f59 "+fmt(-short)+" Token";
+  $("techLevel").textContent="\u6a21\u578b\u5fae\u8c03 \u00b7 Lv."+g.tech;
   $("train").disabled=g.tech>=10||g.free<trainingPrice();
   $("train").textContent=g.tech>=10?"\u5df2\u6ee1\u7ea7":"\u7814\u53d1";
   if(g.tech<10)$("train").innerHTML+="<small>"+fmt(trainingPrice())+" \u81ea\u4ea7</small>";
