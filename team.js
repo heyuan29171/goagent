@@ -165,8 +165,8 @@ function showTeam(){
   $("techLevel").textContent="\u6a21\u578b\u5fae\u8c03 \u00b7 Lv."+g.tech;
   $("train").disabled=g.tech>=10||g.free<trainingPrice();
   $("train").textContent=g.tech>=10?"\u5df2\u6ee1\u7ea7":"\u7814\u53d1";
-  if(g.tech<10)$("train").innerHTML+="<small>"+fmt(trainingPrice())+" \u81ea\u4ea7</small>";
-  $("researchInfo").textContent="\u81ea\u4ea7 "+fmt(g.free)+" / "+fmt(capacity())+" \u00b7 \u4ed8\u8d39 "+fmt(g.tokens)+"\u3002\u4f18\u5148\u6d88\u8017\u81ea\u4ea7\u3002";
+  if(g.tech<10)$("train").innerHTML+="<small>"+fmt(trainingPrice())+" Token</small>";
+  $("researchInfo").textContent="\u53ef\u7528\u4e8e\u7814\u53d1\u7684 Token "+fmt(g.free)+" / "+fmt(capacity())+" \u00b7 \u53e6\u6709 "+fmt(g.tokens)+" Token \u6765\u81ea\u8d2d\u4e70\uff0c\u4ec5\u4f9b Agent \u4f7f\u7528\u3002";
   if(tab==="agents")renderRanks(full);
 }
 function bindTeam(){

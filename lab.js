@@ -54,7 +54,7 @@ function updateLab(){
   $("eta").textContent=i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":"\u7ea6 "+eta;
   $("warp").hidden=!g.world||g.tech<10||ready();
   $("warp").disabled=g.free<60000||g.warps>=5;
-  $("warp").textContent=g.warps>=5?"\u8dc3\u8fc1\u6b21\u6570\u7528\u5b8c":"\u8dc3\u8fc1 +2% \u00b7 6 \u4e07\u81ea\u4ea7 \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
+  $("warp").textContent=g.warps>=5?"\u8dc3\u8fc1\u6b21\u6570\u7528\u5b8c":"\u8dc3\u8fc1 +2% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
   $("pair").classList.toggle("selected",!g.idle);
   $("idle").classList.toggle("selected",g.idle);
   $("explain").textContent=g.idle?"\u6258\u7ba1\u589e\u52a0\u7ea6 25% \u81ea\u52a8\u6536\u5165\u3002":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002";

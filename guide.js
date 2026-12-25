@@ -23,7 +23,7 @@ function guide(){
   if(!g.agent)return step(4,"\u89e3\u9501\u57fa\u7840 Agent","\u82b1 240 \u5143\u8bf7\u52a9\u624b\u5199\u4ee3\u7801\u3002\u5b83\u6bcf\u79d2\u8981\u7528 1 Token\u3002","agent",240);
   if(!production()&&!g.tokens&&!g.free&&g.cash<60)
     return step(5,"\u7ed9\u52a9\u624b\u4e70\u4e00\u5305 Token","\u5728 Token \u6765\u6e90\u91cc\u70b9\u624b\u52a8\u8865\u8d27\u300210 \u5143\u80fd\u8ba9\u52a9\u624b\u8dd1 10 \u79d2\u3002","pack",10,"fuel");
-  if(!production())return step(6,"\u89e3\u9501\u684c\u9762\u77ff\u673a","\u6709\u4e86\u77ff\u673a\uff0c\u6bcf\u79d2\u81ea\u4ea7 1 Token\uff0c\u52a9\u624b\u5c31\u80fd\u4e00\u76f4\u5de5\u4f5c\u3002","factory",60,"fuel");
+  if(!production())return step(6,"\u89e3\u9501\u684c\u9762\u77ff\u673a","\u6709\u4e86\u77ff\u673a\uff0c\u6bcf\u79d2\u4ea7\u51fa 1 Token\uff0c\u52a9\u624b\u5c31\u80fd\u4e00\u76f4\u5de5\u4f5c\u3002","factory",60,"fuel");
   if(!rankReady()){
     if(production()<=crewStats().people&&g.factory<4)
       return step(7,"\u5148\u6269\u5145\u4f9b\u7ed9","\u5347\u7ea7\u684c\u9762\u77ff\u673a\uff0c\u7ed9\u4e0b\u4e00\u7ea7 Agent \u7559\u8db3 Token\u3002","factory",sourcePrice(sources[0]),"fuel");
