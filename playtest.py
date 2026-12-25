@@ -95,6 +95,16 @@ with sync_playwright() as w:
  p.screenshot(path=out/"upgrades.png",full_page=True)
  for i in range(1,10):
   assert p.evaluate("g.tier")==i
+  label="\u70b9\u51fb\u53d1\u9001\u201c\u7ee7\u7eed\u201d" if i>=5 else "\u70b9\u51fb\u5199\u4ee3\u7801"
+  assert p.inner_text("#actionLabel")==label
+  assert p.get_attribute("#code","aria-label")==label
+  assert p.evaluate("document.querySelector('#roster h3').textContent.includes(toolNames[g.tier])")
+  if i==5:
+   assert "DeepPeek Harness" in p.inner_text("#roster")
+   click("code")
+   assert p.evaluate("g.continues===1")
+   p.screenshot(path=out/"continue.png",full_page=True)
+  if i==8:assert "Kodex" in p.inner_text("#roster")
   if i==3:
    click("idle")
    assert p.evaluate("g.idle")
@@ -102,6 +112,9 @@ with sync_playwright() as w:
    p.reload()
    assert p.evaluate("g.rank1>=9&&g.idle")
    p.set_viewport_size({"width":375,"height":812})
+   assert p.inner_text("#quickLabel")==label
+   tap("quickCode")
+   assert p.evaluate("g.continues===2")
    tap("labLink")
    assert p.locator("#roster").bounding_box()["y"]>p.locator("#views").bounding_box()["y"]
    p.screenshot(path=out/"lab-phone.png")
@@ -186,6 +199,7 @@ with sync_playwright() as w:
  click("settings")
  p.on("dialog",lambda d:d.accept())
  click("restart");check(0)
+ assert p.evaluate("g.continues===0&&!delegating()")
  assert p.inner_text("#profit")=="0.0"
  p.evaluate("window.scrollTo(0,0)")
  p.clock.fast_forward(2000)

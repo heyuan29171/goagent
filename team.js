@@ -101,6 +101,18 @@ function openTab(tab){
     $(dest).scrollIntoView();
   }
 }
+const agentSkills=[
+  "\u4efb\u52a1\u961f\u5217 \u00b7 \u4f60\u4e0b\u73ed\uff0c\u5b83\u63a5\u7740\u8dd1\u3002",
+  "\u7ed3\u6784\u5316\u63d0\u53d6 \u00b7 \u300a\u8fd4\u56de\u9876\u90e8\u300b\u4e0d\u7b97\u4e66\u540d\u3002",
+  "\u4e0a\u4e0b\u6587\u7a97\u53e3 \u00b7 \u7ffb\u65e5\u5fd7\uff0c\u627e\u4e22\u5355\u3002",
+  "\u81ea\u52a8\u8bc4\u6d4b \u00b7 \u4fee\u4ee3\u7801\uff0c\u522b\u6539\u7b54\u6848\u3002",
+  "MCP \u5de5\u5177\u8c03\u7528 \u00b7 \u4e24\u5bb6\u5e97\u5171\u67e5\u5e93\u5b58\u3002",
+  "\u63a8\u7406\u6a21\u578b \u00b7 \u5b83\u8d1f\u8d23\u60f3\uff0c\u4f60\u8d1f\u8d23\u53d1\u201c\u7ee7\u7eed\u201d\u3002",
+  "\u591a\u667a\u80fd\u4f53 \u00b7 \u5e76\u884c\u5e72\u6d3b\uff0c\u4e32\u884c\u7529\u9505\u3002",
+  "RAG \u68c0\u7d22 \u00b7 \u7b54\u6848\u5f97\u5e26\u539f\u6587\u51fa\u5904\u3002",
+  "\u6a21\u578b\u8def\u7531 \u00b7 \u7b80\u5355\u8bf7\u6c42\u8d70\u5feb\u8f66\u9053\u3002",
+  "\u4eba\u7c7b\u5ba1\u6279 \u00b7 \u5b83\u5199\u5b8c\u4e86\uff0c\u7b49\u4f60\u70b9\u53d1\u5e03\u3002"
+];
 function renderRanks(full){
   const roster=$("roster");
   if(roster.childElementCount!==g.tier+1){
@@ -108,12 +120,12 @@ function renderRanks(full){
     for(let i=g.tier;i>=0;i--){
       const row=document.createElement("article");
       if(i===0)row.id="firstRank";
-      row.innerHTML='<div><h3></h3><b></b><p></p><span class="shortfall"></span></div><button></button>';
+      row.innerHTML='<div><h3></h3><small class="skillNote"></small><b></b><p></p><span class="shortfall"></span></div><button></button>';
       row.querySelector("button").onclick=()=>{
         tick();
         if(upgrade(i,$("bulk").checked?10:1)){
           const need=crewStats().people-production();
-          notify(need>0?"\u5347\u7ea7\u5b8c\u6210\uff0c\u4ea7\u7ebf\u8fd8\u5dee "+need+" Token/\u79d2":projects[i][1]+" \u5df2\u5347\u5230 Lv."+countAt(i));
+          notify(need>0?"\u5347\u7ea7\u5b8c\u6210\uff0c\u4ea7\u7ebf\u8fd8\u5dee "+need+" Token/\u79d2":toolNames[i]+" \u5df2\u5347\u5230 Lv."+countAt(i));
         }
         draw();
       };
@@ -124,7 +136,8 @@ function renderRanks(full){
     const i=g.tier-k,rank=countAt(i),b=row.querySelector("button");
     const {n,cost}=quote(i,$("bulk").checked?10:1);
     const [icon,name]=projects[i];
-    row.querySelector("h3").textContent=icon+" "+name+" \u00b7 Lv."+rank;
+    row.querySelector("h3").textContent=icon+" "+toolNames[i]+" \u00b7 Lv."+rank;
+    row.querySelector(".skillNote").textContent=(i?name+" \u6a21\u578b \u00b7 ":"")+agentSkills[i];
     row.querySelector("b").textContent=fmt(dps(i))+(n?" \u2192 "+fmt(dps(i,rank+n)):"")+" DPS";
     row.querySelector("p").textContent=n?"\u6bcf\u79d2 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" \u5143 \u00b7 \u591a\u7528 "+n+" Token":"\u6bcf\u79d2\u6d88\u8017 "+rank+" Token";
     const warning=row.querySelector(".shortfall");

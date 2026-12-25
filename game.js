@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  version:5,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,
+  continues:0,version:5,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -120,7 +120,16 @@ function showProfit(now){
   node.classList.toggle("positive",total>0);
   node.classList.toggle("negative",total<0);
 }
+const delegating=()=>g.tier>=5;
 function draw(){
+  const prompt=delegating();
+  const label=prompt?"\u70b9\u51fb\u53d1\u9001\u201c\u7ee7\u7eed\u201d":"\u70b9\u51fb\u5199\u4ee3\u7801";
+  $("actionLabel").textContent=label;
+  $("quickLabel").textContent=prompt?label:"\u5199\u4ee3\u7801";
+  $("code").setAttribute?.("aria-label",label);
+  $("quickCode").classList.toggle("promptMode",prompt);
+  $("pluginTech").textContent=prompt?"\u63d0\u793a\u8bcd\u6a21\u677f \u00b7 \u628a\u6574\u6bb5\u9700\u6c42\u538b\u6210\u4e24\u4e2a\u5b57\u3002":
+    ["\u4ee3\u7801\u7247\u6bb5 \u00b7 \u5c11\u6572\u51e0\u6b21\u952e\u3002","\u8bed\u6cd5\u6811\u5206\u6790 \u00b7 \u62ec\u53f7\u4ea4\u7ed9\u63d2\u4ef6\u3002","\u667a\u80fd\u91cd\u6784 \u00b7 \u53d8\u91cf\u540d\u7ec8\u4e8e\u80fd\u770b\u61c2\u4e86\u3002","\u667a\u80fd\u91cd\u6784\u5df2\u542f\u7528\u3002"][g.level];
   showProfit(performance.now());
   const rate=clickPay();
   $("cash").textContent=wallet();
@@ -130,7 +139,7 @@ function draw(){
   $("gain").textContent="+"+fmt(rate)+" \u5143";
   $("level").textContent="Lv."+g.level;
   $("effect").textContent=fmt(rate)+(g.level<3?" \u2192 "+fmt(rate+scale()):"")+" \u5143/\u6b21";
-  $("agentHint").textContent=g.ai?"1 DPS \u00b7 \u6bcf\u79d2\u6d88\u8017 1 Token":"\u5148\u89e3\u9501 TRAY";
+  $("agentHint").textContent=g.ai?"\u81ea\u52a8\u6267\u884c \u00b7 1 DPS\uff0c\u6bcf\u79d2\u7528 1 Token\u3002":"\u5148\u89e3\u9501 TRAY\uff0c\u8ba9 AI \u4ece\u8865\u5168\u5230\u63a5\u624b\u4efb\u52a1\u3002";
   card("plugin","\u5347\u7ea7",g.level===3);
   card("ai","\u89e3\u9501",g.ai);
   card("agent","\u89e3\u9501",g.agent);
@@ -144,7 +153,8 @@ function draw(){
   const start=Math.max(0,lines-2);
   $("source").innerHTML=[0,1,2].map(i=>'<span>'+(lines>=10000?"&rsaquo;":String(start+i+1).padStart(2,"0"))+'</span>'+
     (start+i<lines?sourceLine(start+i):"")).join("\n");
-  $("count").textContent="\u624b\u5199 "+fmt(g.clicks)+" \u884c \u00b7 AI "+fmt(g.bonus)+" \u884c \u00b7 Agent "+fmt(g.worked)+" \u884c";
+  $("count").textContent="\u624b\u5199 "+fmt(g.clicks-g.continues)+" \u884c \u00b7 AI "+fmt(g.bonus+g.continues)+" \u884c \u00b7 Agent "+fmt(g.worked)+" \u884c"+
+    (prompt?" \u00b7 \u5df2\u53d1\u201c\u7ee7\u7eed\u201d "+fmt(g.continues)+" \u6b21":"");
   updateLab();
   showTeam();
   $("quickPay").textContent="+"+fmt(rate);
@@ -179,6 +189,7 @@ function tick(){
 $("code").onclick=e=>{
   tick();
   g.clicks++;
+  if(delegating())g.continues++;
   const extra=g.ai && (g.progress=(g.progress+1)%3)===0;
   if(extra)g.bonus++;
   const gained=earnTokens(g.keys+(extra?5*g.cache:0));

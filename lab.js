@@ -1,8 +1,10 @@
 "use strict";
 // Base net income per second. A pack costs 10 and powers ten work ticks.
 const net = Array.from({length:10},(_,i)=>8*10**i);
+const toolNames=["\u57fa\u7840 Agent","TRAY SOLO","Grox Build","ZKode","Qwin Code",
+  "DeepPeek Harness","MiniMix Code","Kiwi Code CLI","Kodex","Klaude Code"];
 const projects = [
-  ["\ud83e\udd16","\u57fa\u7840 Agent","\u542f\u52a8\u5de5\u4f5c\u53f0","\u624b\u52a8\u5199\u4ee3\u7801\u6216\u8fd0\u884c Agent\uff0c\u6512\u591f 1,600 \u5143\u89e3\u9501\u9017\u5305\u3002"],
+  ["\ud83e\udd16","\u57fa\u7840 Agent","\u542f\u52a8\u5de5\u4f5c\u53f0","\u624b\u52a8\u5199\u4ee3\u7801\u6216\u8fd0\u884c Agent\uff0c\u6512\u591f 1600 \u5143\u89e3\u9501 TRAY SOLO\u3002"],
   ["\ud83c\udf31","\u9017\u5305","\u6211\u7684\u7b2c\u4e00\u4e2a\u5c0f\u722c\u866b","\u4ece\u6a21\u62df\u7f51\u9875\u91c7\u96c6\u56fe\u4e66\u6807\u9898\uff0c\u53bb\u6389\u91cd\u590d\u8bb0\u5f55\u3002"],
   ["\ud83e\udd8a","Grox","\u627e\u56de\u6d88\u5931\u7684\u8ba2\u5355","\u9762\u5305\u5e97\u6bcf\u5929\u96f6\u70b9\u4e22\u5355\u3002\u7ffb\u65e5\u5fd7\uff0c\u91cd\u653e\u51fa\u9519\u7684\u90a3\u4e00\u5206\u949f\u3002"],
   ["\ud83d\udd78\ufe0f","\u667a\u666e","\u7ed9\u65e7\u4ee3\u7801\u8865\u6d4b\u8bd5","\u4ece\u4e0b\u5355\u5230\u9001\u8fbe\uff0c\u7ed9\u6bcf\u4e00\u6b65\u5199\u4e00\u6761\u81ea\u52a8\u6d4b\u8bd5\u3002"],
@@ -62,10 +64,11 @@ function updateLab(){
   $("burst").disabled=g.charge<25||!live.work;
   $("burst").textContent=g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u63a8\u8fdb 10 \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165";
   $("offer").textContent=end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
-    "\u89e3\u9501 "+projects[i+1][1]+" Agent";
+    "\u89e3\u9501 "+toolNames[i+1];
   $("upgradeInfo").textContent=end?(finished()?"\u770b\u770b\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u3002":"\u5b8c\u6210\u9879\u76ee\u540e\u524d\u5f80\u4e0b\u4e00\u7ad9\u3002"):
     "+"+fmt(dps(i+1,1))+" DPS \u00b7 +"+fmt(output(i+1))+" \u5143/\u79d2";
-  if(!rankReady())$("upgradeInfo").textContent=projects[i][1]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
+  if(!rankReady())$("upgradeInfo").textContent=toolNames[i]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
+  if(!end)$("upgradeInfo").textContent+=" \u00b7 "+projects[i+1][1]+" \u6a21\u578b \u00b7 "+agentSkills[i+1].split(" \u00b7 ")[0];
   $("acquire").disabled=finished()||!rankReady()||!ready()||(!end&&g.cash<fee(i));
   $("acquire").textContent=end?(finished()?"\u5df2\u5b8c\u6210":g.world===worlds.length?"\u5f81\u670d\u5b87\u5b99":g.world?"\u7ee7\u7eed":"\u53d1\u5e03\u5c0f\u9547"):
     (ready()?"\u89e3\u9501":"\u5148\u5b8c\u6210\u9879\u76ee")+" \u00b7 "+fmt(fee(i))+" \u5143";
@@ -73,7 +76,7 @@ function updateLab(){
   $("hintTitle").textContent=shortage>0?"\u4ea7\u7ebf\u4e0d\u8db3":"\u4e0b\u4e00\u6b65";
   $("hint").textContent=shortage>0?
     "\u6bcf\u79d2\u8fd8\u5dee "+shortage+" Token\u3002\u5347\u7ea7\u4ea7\u7ebf\uff0c\u6216\u5148\u624b\u52a8\u4e70\u4e00\u5305\u3002":
-    !rankReady()?projects[i][1]+" \u8fd8\u5dee "+(minRank(i)-countAt(i))+" \u7ea7\u3002\u6512\u591f "+fmt(upgradeCost(i))+" \u5143\u5c31\u80fd\u518d\u5347\u4e00\u7ea7\u3002":
+    !rankReady()?toolNames[i]+" \u8fd8\u5dee "+(minRank(i)-countAt(i))+" \u7ea7\u3002\u6512\u591f "+fmt(upgradeCost(i))+" \u5143\u5c31\u80fd\u518d\u5347\u4e00\u7ea7\u3002":
     finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(BigInt(fee(i))-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
     "\u7ed9 Agent \u5347\u7ea7\uff0c\u63d0\u9ad8 DPS\u3002\u591a\u4f59\u7684 Token \u53ef\u4ee5\u7528\u4e8e\u7814\u53d1\u3002";
 }
@@ -118,7 +121,7 @@ function bindLab(){
       currentTab="agents";
       g["start"+g.tier]=2+g.clicks+g.bonus+g.worked;
       g.done=g.charge=0;
-      notify(projects[g.tier][1]+" \u52a0\u5165\u4e86\u5c0f\u5c4b\uff01");
+      notify(delegating()&&g.tier===5?"DeepPeek Harness \u5df2\u63a5\u624b\u3002\u4f60\u53ea\u7ba1\u53d1\u201c\u7ee7\u7eed\u201d\u3002":toolNames[g.tier]+" \u5df2\u5c31\u7eea");
     }
     draw();
   };

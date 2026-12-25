@@ -19,7 +19,25 @@
 
 ## 解锁与升级
 
-先把基础 Agent 升到 8 级，再花 1600 元解锁逗包。之后每档要求多升一级，最高要求 15 级。完成项目且达到等级要求后才能购买下一档。每个型号独立升级，旧型号继续工作。
+先把基础 Agent 升到 8 级，再花 1600 元解锁搭载逗包的 TRAY SOLO。之后每档要求多升一级，最高要求 15 级。完成项目且达到等级要求后才能购买下一档。每种工具独立升级，旧工具继续工作。
+
+解锁 DeepPeek Harness 后，电脑和手机上的写代码按钮会变成「点击发送“继续”」。每次发送仍有点击收益，也会推进 AI 补全。页脚单独统计发送次数，续写的代码计入 AI 行数。
+
+## 编程工具与模型
+
+升级卡标题是游戏里的编程工具，下一行标明搭配的模型和技术特点。下表的配对是游戏设定，部分现实工具也支持其他模型。
+
+| 游戏工具 | 游戏模型 | 软件原型 |
+| --- | --- | --- |
+| TRAY SOLO | 逗包 | [TRAE SOLO](https://docs.trae.cn/ide_solo-mode) |
+| Grox Build | Grox | [Grok Build](https://x.ai/build) |
+| ZKode | 智普 | [ZCode](https://zcode.z.ai/en/docs/welcome) |
+| Qwin Code | 千闻 | [Qwen Code](https://github.com/QwenLM/qwen-code) |
+| DeepPeek Harness | DeepPeek | [DeepSeek Harness](https://deepseek.com/harness/en/) |
+| MiniMix Code | MiniMix | [MiniMax Code](https://code.minimax.io/about) |
+| Kiwi Code CLI | Kiwi | [Kimi Code CLI](https://github.com/MoonshotAI/kimi-code) |
+| Kodex | GPD | [Codex](https://openai.com/codex/) |
+| Klaude Code | Klaude | [Claude Code](https://code.claude.com/docs/en/how-claude-code-works) |
 
 相邻型号每级基础 DPS 和每秒基础收入都相差 10 倍。基础 Agent、逗包、Grox 每级分别推进 1、10、100 格，每秒分别赚 9、90、900 元。代码行数按实际运行的等级数统计。
 

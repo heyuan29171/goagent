@@ -36,7 +36,7 @@
 <span class="tab"><b>Py</b> main.py　×</span>
 <span id="source"></span>
 <span id="aiMeter" hidden></span>
-<span class="cta"><svg><use href="#pointer"/></svg>点击写代码 <strong id="gain">+1 元</strong></span>
+<span class="cta"><svg><use href="#pointer"/></svg><span id="actionLabel">点击写代码</span><strong id="gain">+1 元</strong></span>
 </button>
 <div id="helper" hidden><span id="bubble"></span><svg><use href="#bot"/></svg><div class="paws"></div></div>
 </div>
@@ -74,26 +74,26 @@
 <h2>Token 来源 <em id="factoryLevel"></em></h2>
 <p class="guide" id="balance"></p>
 <div id="sources"></div>
-<article><div><h3>手动补货</h3><p>一次买 10 Token，用完就停。</p></div><button id="pack"></button></article>
-<article><div><h3 id="techLevel"></h3><p>研发只用赚到的 Token。基础收入翻倍，DPS 增加初始值的 20%。</p></div><button id="train"></button></article>
+<article><div><h3>手动补货</h3><p>按量计费。一次买 10 Token，不自动续费。</p></div><button id="pack"></button></article>
+<article><div><h3 id="techLevel"></h3><p>LoRA 微调 · 只用赚到的 Token。基础收入翻倍，DPS 增加初始值的 20%。</p></div><button id="train"></button></article>
 <p id="researchInfo" class="guide"></p>
 </div>
 <div id="shop">
 <div class="panel purple">
 <h2><svg><use href="#key"/></svg>解锁新能力</h2>
-<article><svg><use href="#spark"/></svg><div><h3>TRAY <em>AI 辅助</em></h3><p>每点 3 次，AI 多写 1 行</p></div><button id="ai"></button></article>
+<article><svg><use href="#spark"/></svg><div><h3>TRAY <em>AI 辅助</em></h3><p>行内补全 · 每点 3 次，AI 多写 1 行。</p></div><button id="ai"></button></article>
 <article><svg><use href="#bot"/></svg><div><h3>基础 Agent</h3><p id="agentHint"></p></div><button id="agent"></button></article>
 </div>
 <div class="panel mint">
 <h2><svg><use href="#up"/></svg>升级已有能力</h2>
-<article><svg><use href="#plug"/></svg><div><h3>编辑器插件 <em id="level"></em></h3><p id="effect"></p></div><button id="plugin"></button></article>
+<article><svg><use href="#plug"/></svg><div><h3>编辑器插件 <em id="level"></em></h3><p id="pluginTech"></p><p id="effect"></p></div><button id="plugin"></button></article>
 </div>
 </div>
 <div class="tip" id="guideBox"><b>★　<span id="hintTitle">下一步</span></b><span id="hint"></span></div>
 </aside>
 </main>
 <nav id="dock" aria-label="快捷操作">
-<button id="quickCode"><svg><use href="#pointer"/></svg><span>写代码 <b id="quickPay"></b></span></button>
+<button id="quickCode"><svg><use href="#pointer"/></svg><span><span id="quickLabel">写代码</span><b id="quickPay"></b></span></button>
 <button id="deskLink"><svg><use href="#chip"/></svg><span id="deskText">工作台</span></button>
 <button id="shopLink"><svg><use href="#plug"/></svg>插件</button>
 <button id="labLink" hidden><svg><use href="#bot"/></svg>Agent</button>

@@ -246,6 +246,17 @@ aside>.panel{flex:none}
 #roster article{padding:10px 0;min-height:92px}
 #roster b{display:block;color:#206b55;font-size:14px;margin-top:3px}
 #roster p{font-size:12px;margin:2px 0}
+#roster .skillNote{display:block;font-size:12px;color:#61547b;line-height:1.5}
+#roster h3,#offer{overflow-wrap:anywhere}
+#quickLabel{font-weight:inherit}
+#dock #quickCode.promptMode svg{display:none}
+#dock #quickCode.promptMode>span{display:grid;font-size:clamp(11px,3.1vw,14px)}
+#dock #quickCode.promptMode #quickLabel{display:block;white-space:nowrap}
+@media(max-width:520px){
+  #code .cta{font-size:3.15cqw;padding-inline:2cqw}
+  #code .cta strong{font-size:2.9cqw}
+  #roster h3{font-size:14px}
+}
 #roster .shortfall{display:block;font-size:12px;font-weight:bold;color:#a23c20}
 #roster article>div{min-width:0}
 #roster article button{max-width:43%;overflow-wrap:anywhere}
