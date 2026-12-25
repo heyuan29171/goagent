@@ -18,9 +18,12 @@ const worldGoals=[125000,970000,3250000,6000000,9240000,12900000,
   17000000,21100000,25100000,28800000,32800000,37500000];
 const finished=()=>g.world===worlds.length&&g.victory;
 const scale=()=>Math.round(1.5**g.world*2**g.tech);
-const output=i=>BigInt(Math.round(9*1.5**g.world)*2**g.tech)*BigInt(power(i))*(g["double"+i]?2n:1n);
+const output=i=>BigInt(Math.round(9*1.5**g.world)*2**g.tech)*BigInt(power(i))*(i===0&&g.orders?2n:1n);
 const countAt=i=>g["rank"+i];
-const upgradeCost=(i,rank=countAt(i))=>BigInt(Math.ceil((15-i)*1.55**(rank-1)))*BigInt(net[i]);
+function upgradeCost(i,rank=countAt(i)){
+  const base=BigInt(Math.ceil((15-i)*1.55**(rank-1)))*BigInt(net[i]);
+  return rank>=4&&specialized(3)?(base*88n+99n)/100n:base;
+}
 function quote(i,limit=1){
   let cost=0n,n=0;
   const rank=countAt(i);
@@ -40,7 +43,7 @@ function upgrade(i,limit){
   g["rank"+i]+=n;
   return true;
 }
-const trainingPrice=()=>60*2**g.tech;
+const trainingPrice=()=>(specialized(7)?48:60)*2**g.tech;
 // One Chinese unit per four digits. Round only for display.
 const units=["","\u4e07","\u4ebf","\u4e07\u4ebf","\u4eac","\u5793","\u79ed","\u7a70","\u6c9f","\u6da7","\u6b63","\u8f7d"];
 function fmt(value){
@@ -63,7 +66,7 @@ function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
     pay+=BigInt(n)*output(i);
     work+=dps(i,n);
   }
-  return {people,work,pay:pay+(g.idle?pay/4n:0n)};
+  return {people,work,pay:pay+(g.idle?pay*BigInt(routePercent())/100n:0n)};
 }
 function workTick(time,full){
   g.free=Math.min(capacity(),g.free+production());
@@ -75,7 +78,7 @@ function workTick(time,full){
   g.tokens-=paid;
   g.cash+=run.pay;
   if(time>performance.now()-5000)recent.push({time,amount:run.pay-BigInt(paid)});
-  if(g.tier>=6&&!ready())g.charge=Math.min(25,g.charge+1);
+  if(g.tier>=6&&!ready()&&g.charge<compileLimit())g.charge++;
   advance(run.work);
   g.worked+=run.people;
   return run.pay;
@@ -141,8 +144,8 @@ function renderRanks(full){
     row.querySelector("h3").textContent=icon+" "+toolNames[i]+" \u00b7 Lv."+rank;
     const on=participating(i);
     row.classList.toggle("standby",!on);
-    row.querySelector("h3").textContent+=(g["double"+i]?" \u00b7 \u6536\u5165\u00d72":"");
-    row.querySelector(".skillNote").textContent=(i?name+" \u6a21\u578b \u00b7 ":"")+agentSkills[i];
+    if(g[specialties[i][0]])row.querySelector("h3").textContent+=" \u00b7 "+specialties[i][1];
+    row.querySelector(".skillNote").textContent=(i?name+" \u6a21\u578b \u00b7 ":"")+(g[specialties[i][0]]?specialties[i][2]:agentSkills[i]);
     row.querySelector("b").textContent=fmt(dps(i))+(n?" \u2192 "+fmt(dps(i,rank+n)):"")+" DPS";
     row.querySelector("p").textContent=n?"\u6bcf\u79d2 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" \u5143 \u00b7 \u591a\u7528 "+n+" Token":"\u6bcf\u79d2\u6d88\u8017 "+rank+" Token";
     const warning=row.querySelector(".shortfall");

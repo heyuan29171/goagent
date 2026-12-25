@@ -7,17 +7,24 @@ function settleAway(ms){
   let left=Math.floor(elapsed/2000);
   g.awayPart=elapsed%2000;
   const full=crewStats(),prod=production(),before=g.worked;
+  function credit(run,n){
+    if(g.tier>=6&&!ready()&&g.charge<compileLimit()){
+      const goal=target(g.tier)*(specialized(9)?0.97:1);
+      const working=Math.max(0,Math.ceil((goal-g.done)/run.work));
+      g.charge=Math.min(compileLimit(),g.charge+Math.min(n,working));
+    }
+    g.cash+=run.pay*BigInt(n);
+    advance(run.work*n);
+    g.worked+=run.people*n;
+    left-=n;
+  }
   while(left>0){
     if(!prod&&!g.tokens&&!g.free)break;
     const demand=Math.max(0,full.people-prod);
     if(demand){
       if(!g.free&&!g.tokens&&prod<full.people){
         const run=crewStats(prod);
-        const n=left;
-        g.cash+=run.pay*BigInt(n);
-        advance(run.work*n);
-        g.worked+=run.people*n;
-        left-=n;
+        credit(run,left);
         continue;
       }
       workTick(-Infinity,full);
@@ -27,13 +34,7 @@ function settleAway(ms){
     // At steady production we can account for many ticks in one operation.
     const n=left;
     g.free=Math.min(capacity()-full.people,g.free+n*(prod-full.people));
-    g.cash+=full.pay*BigInt(n);
-    advance(n*full.work);
-    g.worked+=n*full.people;
-    left-=n;
-  }
-  if(g.tier>=6&&!ready()&&g.worked>before){
-    g.charge=Math.min(25,g.charge+Math.floor(elapsed/2000));
+    credit(full,n);
   }
   return g.worked-before;
 }

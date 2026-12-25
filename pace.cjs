@@ -48,7 +48,7 @@ for(let i=0;i<10;i++){
 }
 let launch;
 const starts={};
-for(const route of ['passive','managed','active']){
+for(const route of ['passive','partial','managed','active']){
   const g=state(), times=[];
   now=0;
   vm.runInContext("next=1000;currentTab='fuel';renderRanks=renderSources=()=>{}",context);
@@ -58,15 +58,17 @@ for(const route of ['passive','managed','active']){
     now+=1000;
     tick();
     elapsed++;
-    if(route==='managed' && g.tier>=3&&!g.idle)nodes.idle.onclick();
+    if(route!=='active' && g.tier>=3&&!g.idle)nodes.idle.onclick();
     if(route==='active'){
       nodes.code.onclick({});
       nodes.code.onclick({});
       if(g.tier>=6&&!nodes.burst.disabled&&!nodes.burst.hidden)nodes.burst.onclick();
     }
     assert(g.cash>=0 && g.tokens===0);
-    if(route!=='passive'){
-      for(const p of perks)if(buyAbility(p))assert(!buyAbility(p));
+    for(const p of perks){
+      if(route==='passive'&&!p.slots)continue;
+      if(route==='partial'&&!p.slots&&p.tool%2)continue;
+      if(buyAbility(p))assert(!buyAbility(p));
     }
     if(production()<=crewStats().people)improveSupply(g);
     else if(g['rank'+g.tier]<minRank(g.tier))upgrade(g.tier,1);
@@ -88,11 +90,13 @@ for(const route of ['passive','managed','active']){
   console.log(route,times.join(' + '),'=',now/1000,'s');
 }
 // Carry the same team and production into the space campaign.
+// workTick is advanced explicitly below. Don't replay it on button clicks.
+vm.runInContext('next=Infinity',context);
 const sim=vm.runInContext(`({workTick,crewStats,ready,upgradeCost,
   trainingPrice,production,worlds,finished,scale,upgrade,settleAway})`,context);
-for(const route of ['flagship','mixed','active']){
+for(const route of ['passive','partial','mixed','active']){
   const g=state();
-  Object.assign(g,starts[route==='flagship'?'passive':route==='mixed'?'managed':'active']);
+  Object.assign(g,starts[route==='mixed'?'managed':route]);
   now=0;
   const times=[];
   let elapsed=0;
@@ -102,11 +106,11 @@ for(const route of ['flagship','mixed','active']){
     const crew=sim.crewStats();
     sim.workTick(now-6000,crew);
     if(t%60===0){
-      if(route==='mixed'||sim.production()<=crew.people*2)improveSupply(g);
+      if(route!=='active'||sim.production()<=crew.people*2)improveSupply(g);
       if(g.tech<10&&g.free>=sim.trainingPrice()){
         g.free-=sim.trainingPrice();g.tech++;
       }
-      const candidates=(route==='mixed'?[9,8,7,6,5,4,3,2,1]:[9])
+      const candidates=(route!=='active'?[9,8,7,6,5,4,3,2,1]:[9])
         .filter(i=>participating(i)&&g['rank'+i]<40);
       candidates.sort((a,b)=>Number(sim.upgradeCost(a))/dps(a,1)-Number(sim.upgradeCost(b))/dps(b,1));
       const i=candidates[0];
@@ -117,8 +121,7 @@ for(const route of ['flagship','mixed','active']){
     assert(typeof g.cash==='bigint'&&g.cash>=0&&g.free>=0&&g.tokens>=0);
     if(sim.ready()){
       times.push(elapsed);elapsed=0;
-      if(g.world===sim.worlds.length)g.victory=true;
-      else {g.world++;g.done=0;}
+      nodes.acquire.onclick();
     }
   }
   assert(g.victory);
@@ -131,14 +134,14 @@ for(const route of ['flagship','mixed','active']){
 }
 for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   for(const tokens of [0,1,12,100]){
-    const seed={...state(),tier:5,rank1:2,rank4:1,rank5:2,gateway:true,double5:true,free:factory?free:0,
+    const seed={...state(),tier:6,rank1:2,rank4:1,rank5:2,rank6:4,gateway:true,orders:true,split:true,inventory:true,free:factory?free:0,
       factory:Math.min(4,factory),server:factory===8?1:0,keys:2,cache:1,tokens,cash:0n};
     const run=Object.assign(state(),seed);
     const full=sim.crewStats();
     for(let t=0;t<120;t++)sim.workTick(-Infinity,full);
     const slept=Object.assign(state(),seed);
     sim.settleAway(240000);
-    for(const key of ['cash','done','free','tokens','worked'])
+    for(const key of ['cash','done','free','tokens','worked','charge'])
       assert.equal(slept[key],run[key],JSON.stringify({key,free,factory,tokens}));
   }
 }
@@ -153,6 +156,8 @@ console.log('40 offline comparisons passed');
     assert.equal(crewStats().people,n);
   }
   const base=crewStats();
+  const price=sim.upgradeCost(9,4);
+  const rate=vm.runInContext("output(0)",context);
   for(const p of perks.slice(3)){
     assert(buyAbility(p));
     const wallet=g.cash;
@@ -160,7 +165,15 @@ console.log('40 offline comparisons passed');
     assert.equal(g.cash,wallet);
   }
   const boosted=crewStats();
-  assert.equal(boosted.pay,base.pay*2n);
+  assert.equal(boosted.pay,base.pay+40n*rate);
+  assert.equal(sim.upgradeCost(9,4),(price*88n+99n)/100n);
+  assert.equal(sim.trainingPrice(),48*2**10);
+  g.idle=true;
+  assert.equal(crewStats().pay,boosted.pay*140n/100n);
+  g.idle=false;
+  g.orbit=4;
+  assert.equal(production(),1+1024+30);
+  g.factory=0;g.orbit=0;
   assert.equal(boosted.work,base.work);
   assert.equal(boosted.people,base.people);
   assert.equal(crewStats(1).work,dps(9,1));
@@ -171,4 +184,30 @@ console.log('40 offline comparisons passed');
   g.solo=false;
   assert.deepEqual(crewStats(),boosted);
   console.log("Maximum ranks, one-time purchases and dispatch checks passed");
+}
+{
+  const g=Object.assign(state(),{tier:9,world:1,gateway:true,rank9:4,rank1:4,
+    reason:true,extract:true,trace:true,review:true,split:true,inventory:true,
+    factory:4,charge:50,idle:true});
+  const goal=vm.runInContext('target(g.tier)', context);
+  for(let i=0;i<10;i++)g['rank'+i]=4;
+  for(let n=0;n<90;n++)nodes.code.onclick({});
+  assert.equal(g.free,90);
+  assert.equal(g.reasonSteps,50);
+  assert.equal(g.done,5*Math.floor(goal/200));
+  const before=g.done;
+  for(let j=0;j<3;j++)nodes.burst.onclick();
+  assert.equal(g.done-before,20*crewStats().work);
+  assert.equal(g.charge,0);
+  g.done=Math.ceil(goal*.97)-1;
+  assert(!sim.ready());
+  vm.runInContext('advance(1)',context);
+  assert(sim.ready());
+  const money=g.cash, pay=crewStats().pay;
+  nodes.acquire.onclick();
+  nodes.acquire.onclick();
+  assert.equal(g.cash-money,15n*pay);
+  assert.equal(g.world,2);
+  assert.equal(g.reasonSteps,0);
+  console.log("Action limits, review and delivery checks passed");
 }

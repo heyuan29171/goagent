@@ -26,7 +26,10 @@ const clickPay = () => (g.level+1 + (g.tier ? Math.floor(net[g.tier]/6) : 0))*sc
 const ready = () => g.done >= target(g.tier);
 
 function advance(amount){
-  if(g.tier)g.done=Math.min(target(g.tier),g.done+amount);
+  if(!g.tier||amount<0)return;
+  const goal=target(g.tier);
+  g.done=Math.min(goal,g.done+amount);
+  if(specialized(9)&&g.done>=Math.ceil(goal*0.97))g.done=goal;
 }
 function updateLab(){
   const i=g.tier,end=i===9;
@@ -59,10 +62,11 @@ function updateLab(){
   $("warp").textContent=g.warps>=5?"\u8dc3\u8fc1\u6b21\u6570\u7528\u5b8c":"\u8dc3\u8fc1 +2% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
   $("pair").classList.toggle("selected",!g.idle);
   $("idle").classList.toggle("selected",g.idle);
-  $("explain").textContent=g.idle?"\u6258\u7ba1\u589e\u52a0\u7ea6 25% \u81ea\u52a8\u6536\u5165\u3002":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002";
+  $("explain").textContent=g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002";
   $("burst").hidden=i<6||ready();
   $("burst").disabled=g.charge<25||!live.work;
-  $("burst").textContent=g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u63a8\u8fdb 10 \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165";
+  $("burst").textContent=g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":
+    "\u7f16\u8bd1 \u00d7"+Math.floor(g.charge/25)+" \u00b7 \u672c\u6b21\u63a8\u8fdb 10 \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165";
   $("offer").textContent=end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
     "\u89e3\u9501 "+toolNames[i+1];
   $("upgradeInfo").textContent=end?(finished()?"\u770b\u770b\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u3002":"\u5b8c\u6210\u9879\u76ee\u540e\u524d\u5f80\u4e0b\u4e00\u7ad9\u3002"):
@@ -89,8 +93,9 @@ function bindLab(){
   $("burst").onclick=()=>{
     tick();
     if(g.charge<25||ready()||g.tier<6)return;
-    g.charge=0;
     const live=crewStats(g.tokens+g.free+production());
+    if(!live.work)return;
+    g.charge-=25;
     advance(10*live.work);
     const reward=10n*live.pay;
     changeCash(reward);
@@ -103,6 +108,13 @@ function bindLab(){
   $("acquire").onclick=()=>{
     tick();
     if(!g.agent||!rankReady()||!ready()||finished())return;
+    if(g.tier!==9&&g.cash<fee(g.tier))return;
+    const recovered=specialized(2)?15n*crewStats(g.tokens+g.free+production()).pay:0n;
+    if(recovered){
+      changeCash(recovered);
+      float("\u6f0f\u5355 +"+fmt(recovered),55,65);
+    }
+    g.reasonSteps=0;
     if(g.tier===9){
       g.launched=true;
       if(g.world===worlds.length)g.victory=true;
@@ -114,7 +126,6 @@ function bindLab(){
       }
       notify(finished()?"\u5b87\u5b99\u5df2\u5f81\u670d\uff01":"\u65b0\u9879\u76ee \u00b7 "+worlds[g.world-1][0]);
     }else{
-      if(g.cash<fee(g.tier))return;
       g.cash-=BigInt(fee(g.tier));
       g.tier++;
       g["rank"+g.tier]=1;

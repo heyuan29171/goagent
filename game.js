@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  continues:0,version:6,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,
+  continues:0,version:7,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -47,13 +47,20 @@ try {
     for(const p of collaboration)data[p.key]=data.tier>=p.tier;
     data.version=6;
   }
+  if(saved&&(saved.version??1)<7){
+    specialties.forEach(([key],i)=>{
+      if(saved["double"+i])data[key]=true;
+      delete data["double"+i];
+    });
+    data.version=7;
+  }
   data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;
   data.bank=0;
   if(data.cash>=0n && Object.keys(initial).filter(k=>k!=="cash").every(k=>typeof data[k] === typeof initial[k] &&
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
     data.world<=worlds.length && sources.every(s=>data[s.id]<=4) && data.tech<=10 &&
-    data.done<=target(data.tier,data.world) && data.charge<=25 &&
+    data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 &&
     (!data.tier||data.agent) && (!data.idle||data.tier>=3)) g=data;
 } catch {}
 function save(){
@@ -197,7 +204,8 @@ $("code").onclick=e=>{
   if(delegating())g.continues++;
   const extra=g.ai && (g.progress=(g.progress+1)%3)===0;
   if(extra)g.bonus++;
-  const gained=earnTokens(g.keys+(extra?5*g.cache:0));
+  const gained=earnTokens(g.keys+(extra?5*g.cache+(specialized(1)?3:0):0));
+  if(delegating())reasoningStep();
   if(gained)float("+"+gained+" T",28,42);
   if(extra&&!g.idle)advance(power(g.tier)*(g.tier>=3?2:1));
   const rate=clickPay();
