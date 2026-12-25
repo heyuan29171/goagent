@@ -21,7 +21,6 @@ const {tick,draw,fee,net,state} = vm.runInContext(`({
   tick,draw,fee,net,state:()=>g={...initial,level:2,ai:true,agent:true,worked:12,
     tokens:0,rank0:1,factory:1,reduced:true}
 })`,context);
-let opening=0;
 const {sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources}=vm.runInContext(
   '({sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources})',context);
 function improveSupply(g){
@@ -46,9 +45,8 @@ for(let i=0;i<10;i++){
   if(i)assert.equal(dps(i,1),10*dps(i-1,1));
   if(i)assert(vm.runInContext("output("+i+")===10n*output("+(i-1)+")",context));
 }
-let launch;
 const starts={};
-for(const route of ['passive','partial','managed','active']){
+for(const route of ['passive','partial','cheap','managed','active']){
   const g=state(), times=[];
   now=0;
   vm.runInContext("next=1000;currentTab='fuel';renderRanks=renderSources=()=>{}",context);
@@ -68,6 +66,7 @@ for(const route of ['passive','partial','managed','active']){
     for(const p of perks){
       if(route==='passive'&&!p.slots)continue;
       if(route==='partial'&&!p.slots&&p.tool%2)continue;
+      if(route==='cheap'&&!p.slots&&p.tool>=5)continue;
       if(buyAbility(p))assert(!buyAbility(p));
     }
     if(production()<=crewStats().people)improveSupply(g);
@@ -84,7 +83,6 @@ for(const route of ['passive','partial','managed','active']){
   assert(g.launched && times.length===10);
   starts[route]={...g,elapsed:now/1000+66};
   if(route==='managed'){
-    opening=now/1000+59+7;
     assert(perks.every(p=>g[p.key]));
   }
   console.log(route,times.join(' + '),'=',now/1000,'s');
@@ -92,21 +90,30 @@ for(const route of ['passive','partial','managed','active']){
 // Carry the same team and production into the space campaign.
 // workTick is advanced explicitly below. Don't replay it on button clicks.
 vm.runInContext('next=Infinity',context);
-const sim=vm.runInContext(`({workTick,crewStats,ready,upgradeCost,
+const sim=vm.runInContext(`({workTick,crewStats,ready,upgradeCost,target,reviewGoal,
   trainingPrice,production,worlds,finished,scale,upgrade,settleAway})`,context);
-for(const route of ['passive','partial','mixed','active']){
+const totals={};
+for(const route of ['passive','partial','cheap','managed','bulk','active']){
   const g=state();
-  Object.assign(g,starts[route==='mixed'?'managed':route]);
+  Object.assign(g,starts[route==='bulk'?'managed':route]);
   now=0;
   const times=[];
   let elapsed=0;
-  for(let t=1;t<=300000&&!sim.finished();t++){
-    now+=1000;
-    elapsed++;
-    const crew=sim.crewStats();
-    sim.workTick(now-6000,crew);
+  for(let t=0;t<=300000&&!sim.finished();){
+    // Use the same batched work ticks as offline settlement, at online speed.
+    const goal=g.review?sim.reviewGoal(sim.target(9)):sim.target(9);
+    const seconds=Math.ceil((goal-g.done)/sim.crewStats().work);
+    const step=Math.max(1,Math.min(60-t%60,seconds));
+    sim.settleAway(step*2000);
+    now+=1000*step;
+    t+=step;
+    elapsed+=step;
     if(t%60===0){
-      if(route!=='active'||sim.production()<=crew.people*2)improveSupply(g);
+      if(route!=='active'||sim.production()<=sim.crewStats().people*2)improveSupply(g);
+      if(route==='bulk'){
+        for(const source of sources)while(buySource(source)){}
+        for(let k=9;k>=0;k--)while(upgrade(k,10)){}
+      }
       if(g.tech<10&&g.free>=sim.trainingPrice()){
         g.free-=sim.trainingPrice();g.tech++;
       }
@@ -127,11 +134,13 @@ for(const route of ['passive','partial','mixed','active']){
   assert(g.victory);
   console.log(route,times.join(' + '),'=',now/1000,'s',sim.crewStats(),g.tech);
   console.log('campaign',route,now/1000+g.elapsed);
-  if(route==='mixed'){
-    console.log("total",now/1000+opening);
-    assert(Math.abs(now/1000+opening-36000)<1800);
+  totals[route]=now/1000+g.elapsed;
+  if(route==='managed'||route==='bulk'){
+    assert(Math.abs(now/1000+g.elapsed-36000)<1800);
   }
 }
+assert(totals.passive-totals.partial>3*3600);
+assert(totals.partial-totals.managed>2*3600);
 for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   for(const tokens of [0,1,12,100]){
     const seed={...state(),tier:6,rank1:2,rank4:1,rank5:2,rank6:4,gateway:true,orders:true,split:true,inventory:true,free:factory?free:0,
@@ -174,7 +183,8 @@ console.log('40 offline comparisons passed');
   g.orbit=4;
   assert.equal(production(),1+1024+30);
   g.factory=0;g.orbit=0;
-  assert.equal(boosted.work,base.work);
+  assert.equal(boosted.boost,94);
+  assert.equal(boosted.work,base.work+Math.floor(base.work*94/100));
   assert.equal(boosted.people,base.people);
   assert.equal(crewStats(1).work,dps(9,1));
   assert.equal(crewStats(0).pay,0n);
@@ -199,7 +209,7 @@ console.log('40 offline comparisons passed');
   for(let j=0;j<3;j++)nodes.burst.onclick();
   assert.equal(g.done-before,20*crewStats().work);
   assert.equal(g.charge,0);
-  g.done=Math.ceil(goal*.97)-1;
+  g.done=Math.ceil(goal*.90)-1;
   assert(!sim.ready());
   vm.runInContext('advance(1)',context);
   assert(sim.ready());

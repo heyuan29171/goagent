@@ -58,15 +58,17 @@ const wallet=()=>fmt(g.cash);
 // One active level needs one Token per second. Rounding per model keeps
 // the DPS shown on each upgrade card additive and independent of other ranks.
 const dps=(i,rank=countAt(i))=>Math.floor(rank*power(i)*(5+g.tech)/5);
-function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
-  let people=0,pay=0n,work=0;
+function crewStats(limit=Infinity,preview=-1,extra=0,width=slots(),previewPerk=-1){
+  let people=0,pay=0n,work=0,boost=0;
   for(let i=g.tier;g.agent&&i>=0&&i>g.tier-width&&people<limit;i--){
     const n=Math.min(countAt(i)+(i===preview?extra:0),limit-people);
     people+=n;
+    if(n&&(i===previewPerk||g[specialties[i][0]]))boost+=projectBoost[i];
     pay+=BigInt(n)*output(i);
     work+=dps(i,n);
   }
-  return {people,work,pay:pay+(g.idle?pay*BigInt(routePercent())/100n:0n)};
+  return {people,boost,work:work+Math.floor(work*boost/100),
+    pay:pay+(g.idle?pay*BigInt(routePercent())/100n:0n)};
 }
 function workTick(time,full){
   g.free=Math.min(capacity(),g.free+production());
@@ -146,7 +148,7 @@ function renderRanks(full){
     row.classList.toggle("standby",!on);
     if(g[specialties[i][0]])row.querySelector("h3").textContent+=" \u00b7 "+specialties[i][1];
     row.querySelector(".skillNote").textContent=(i?name+" \u6a21\u578b \u00b7 ":"")+(g[specialties[i][0]]?specialties[i][2]:agentSkills[i]);
-    row.querySelector("b").textContent=fmt(dps(i))+(n?" \u2192 "+fmt(dps(i,rank+n)):"")+" DPS";
+    row.querySelector("b").textContent="\u57fa\u7840 "+fmt(dps(i))+(n?" \u2192 "+fmt(dps(i,rank+n)):"")+" DPS";
     row.querySelector("p").textContent=n?"\u6bcf\u79d2 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" \u5143 \u00b7 \u591a\u7528 "+n+" Token":"\u6bcf\u79d2\u6d88\u8017 "+rank+" Token";
     const warning=row.querySelector(".shortfall");
     const supply=g.tokens+Math.min(capacity(),production()+g.free);
@@ -175,12 +177,15 @@ function showTeam(){
   }
   $("deskText").textContent=g.agent?"Token "+fmt(g.tokens+g.free):"\u5de5\u4f5c\u53f0";
   $("speed").textContent="0";
+  $("boost").hidden=true;
   $("stock").textContent=fmt(g.tokens+g.free)+" Token";
   if(!g.agent)return;
   const full=crewStats(),prod=production(),stock=g.free+g.tokens;
   const active=crewStats(stock+prod);
   const short=full.people-prod;
   $("speed").textContent=fmt(active.work);
+  $("boost").hidden=!active.boost&&!specialized(9);
+  $("boost").textContent="\u4e13\u7cbe\u52a0\u901f +"+active.boost+"%"+(specialized(9)?" \u00b7 90% \u81ea\u52a8\u5ba1\u67e5":"");
   $("runtime").textContent="\u4ea7 "+fmt(prod)+"/\u79d2 \u00b7 \u9700 "+fmt(full.people)+"/\u79d2";
   $("supply").classList.toggle("short",short>0);
   $("supplyLink").textContent=short>0?"\u8865\u5145\u4ea7\u80fd":"\u7ba1\u7406\u4ea7\u7ebf";

@@ -9,7 +9,7 @@ function settleAway(ms){
   const full=crewStats(),prod=production(),before=g.worked;
   function credit(run,n){
     if(g.tier>=6&&!ready()&&g.charge<compileLimit()){
-      const goal=target(g.tier)*(specialized(9)?0.97:1);
+      const goal=specialized(9)?reviewGoal(target(g.tier)):target(g.tier);
       const working=Math.max(0,Math.ceil((goal-g.done)/run.work));
       g.charge=Math.min(compileLimit(),g.charge+Math.min(n,working));
     }

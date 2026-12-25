@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  continues:0,version:7,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
+  continues:0,version:8,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -53,6 +53,14 @@ try {
       delete data["double"+i];
     });
     data.version=7;
+  }
+  if(saved&&(saved.version??1)<8){
+    if(saved.version>=4&&data.world){
+      const goal=target(data.tier,data.world);
+      data.done=Math.round(data.done/(worldGoals[data.world-1]*20600000)*goal);
+      if(data.review&&data.done>=reviewGoal(goal))data.done=goal;
+    }
+    data.version=8;
   }
   data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;
   data.bank=0;

@@ -211,6 +211,7 @@ aside>.panel{flex:none}
 #acquire{width:auto;margin:0;min-width:102px;padding:0 7px;font-size:13px}
 #tools summary{font-size:13px;font-weight:bold;cursor:pointer;padding:10px 0 2px;color:#694faa}
 #views button{font-size:14px;min-width:0;position:relative}
+.stats .profitLine #boost{display:inline-block;font-size:12px;color:#654692;padding:0 8px;white-space:nowrap}
 #guideBox.early{order:-3;border-color:#805926}
 #chat{margin-top:16px;padding:7px 15px 13px;background:#fffefa;border:var(--edge);border-radius:18px;box-shadow:var(--shade)}
 #chat>div{display:flex;align-items:center;gap:9px}

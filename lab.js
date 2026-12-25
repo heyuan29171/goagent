@@ -18,7 +18,7 @@ const projects = [
 const power=i=>10**i;
 const minRank=i=>Math.min(15,8+i);
 const rankReady=()=>g.world>0||countAt(g.tier)>=minRank(g.tier);
-const target = (i,world=g.world) => world?worldGoals[world-1]*20600000:
+const target = (i,world=g.world) => world?worldGoals[world-1]*46600000:
   i?power(i)*minRank(i)*(240+75*i):0;
 const fee = i => net[i]*(200+100*i);
 const gross = () => crewStats().pay;
@@ -29,7 +29,7 @@ function advance(amount){
   if(!g.tier||amount<0)return;
   const goal=target(g.tier);
   g.done=Math.min(goal,g.done+amount);
-  if(specialized(9)&&g.done>=Math.ceil(goal*0.97))g.done=goal;
+  if(specialized(9)&&g.done>=reviewGoal(goal))g.done=goal;
 }
 function updateLab(){
   const i=g.tier,end=i===9;
@@ -54,7 +54,8 @@ function updateLab(){
   $("steps").textContent=i?(ready()?"\u4ea4\u4ed8 "+fmt(target(i))+" \u683c":"\u8fd8\u5dee "+fmt(target(i)-g.done)+" \u683c"):
     "\u5de5\u574a\u8d44\u91d1 "+fmt(Math.min(Number(g.cash),fee(0)))+" / "+fmt(fee(0))+" \u5143";
   $("tools").hidden=i<3;
-  const seconds=live.work?Math.ceil((target(i)-g.done)/live.work):0;
+  const finishAt=specialized(9)?reviewGoal(target(i)):target(i);
+  const seconds=live.work?Math.ceil((finishAt-g.done)/live.work):0;
   const eta=seconds<60?seconds+" \u79d2":seconds<3600?Math.ceil(seconds/60)+" \u5206":fmt(seconds/3600)+" \u5c0f\u65f6";
   $("eta").textContent=i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":"\u7ea6 "+eta;
   $("warp").hidden=!g.world||g.tech<10||ready();
