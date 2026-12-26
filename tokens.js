@@ -27,14 +27,14 @@ const rawProduction=()=>sources.reduce((sum,s)=>sum+(s.event||!g[s.id]?0:supplyA
 const inventoryBoost=base=>Math.min(100,Math.floor(base/2));
 const production=()=>{
   const base=rawProduction();
-  return base+(specialized(4)?inventoryBoost(base):0);
+  return base+Math.ceil(base*g.quant/4)+(specialized(4)?inventoryBoost(base):0);
 };
 // Reserve space for the whole installed fleet. Standby must not erase stock.
 const capacity=()=>{
   const installed=crewStats(Infinity,-1,0,10).people;
   const extra=g.pool*(Math.floor(installed/4)-Math.floor(crewStats().people/4));
   const base=rawProduction()+extra;
-  return Math.max(120*(base+(g.inventory?inventoryBoost(base):0)),120*g.keys+300*g.cache+1600*g.recycle+(g.extract?450:0));
+  return Math.max(120*(base+Math.ceil(base*g.quant/4)+(g.inventory?inventoryBoost(base):0)),120*g.keys+300*g.cache+1600*g.recycle+(g.extract?450:0));
 };
 const sourcePrice=s=>Math.ceil(s.base*(supplyCurve[s.id]?2:4)**g[s.id]);
 const availableSource=s=>g.agent&&(stage()>=s.at||g[s.id]>0);

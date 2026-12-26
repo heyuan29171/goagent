@@ -23,6 +23,7 @@
 <main>
 <section>
 <button id="awayResult" hidden></button>
+<button id="modelLink" hidden></button>
 <div class="stats">
 <div><svg><use href="#coin"/></svg><div>钱包<b><span id="cash">0</span> 元</b></div></div>
 <div><svg><use href="#pointer"/></svg><div>手动收入<b><span id="rate">1</span> 元/次</b></div></div>
@@ -57,6 +58,7 @@
 <div id="nextAction" hidden><span id="actionInfo"></span><button id="actionGo"></button></div>
 <div class="offerRow"><div><h3 id="offer"></h3><p id="upgradeInfo"></p></div><button id="acquire"></button></div>
 <button id="showBuild" hidden>查看并运行代码</button>
+<button id="nextUniverse" hidden>进入自研实验室</button>
 <div id="cloudPanel" hidden>
 <label><input id="cloud" type="checkbox"> 租用云算力</label>
 <b id="cloudTimer"></b>
@@ -127,6 +129,16 @@
 <div id="controls"><button id="runCode">▶ 运行</button><span id="fileNote"></span></div>
 <pre id="consoleOut" role="status">点击运行，查看输出</pre>
 </dialog>
+<dialog id="models" aria-labelledby="modelTitle">
+<h2><svg><use href="#bot"/></svg><span id="modelTitle">自研实验室</span><button id="leaveLab">返回</button></h2>
+<div class="labIntro"><b id="edition"></b><p id="samples"></p>
+<progress id="trainingBar" max="1" value="0"></progress>
+<p id="trainingNote"></p></div>
+<div id="branches"></div>
+<div class="labEnd"><p id="modelLog" aria-live="polite"></p><p id="legacy"></p>
+<button id="rebirth"></button></div>
+</dialog>
+<script src="research.js"></script>
 <script src="lab.js"></script>
 <script src="team.js"></script>
 <script src="abilities.js"></script>

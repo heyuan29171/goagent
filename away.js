@@ -17,6 +17,7 @@ function settleAway(ms){
     g.cash+=run.pay*BigInt(n);
     advance(run.work*n);
     g.worked+=run.people*n;
+    if(g.training)study(n);
     left-=n;
   }
   while(left>0){

@@ -57,7 +57,7 @@ function fmt(value){
 const wallet=()=>fmt(g.cash);
 // One active level needs one Token per second. Rounding per model keeps
 // the DPS shown on each upgrade card additive and independent of other ranks.
-const dps=(i,rank=countAt(i))=>Math.floor(rank*power(i)*(5+g.tech)/5);
+const dps=(i,rank=countAt(i))=>Math.floor(rank*power(i)*(5+g.tech)*(20+4*g.epoch+3*g.inference)/100);
 function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
   let people=0,pay=0n,work=0;
   for(let i=g.tier;g.agent&&i>=0&&i>g.tier-width&&people<limit;i--){
@@ -66,6 +66,7 @@ function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
     pay+=BigInt(n)*output(i);
     work+=dps(i,n);
   }
+  if(g.distill)pay+=pay*BigInt(g.distill)/4n;
   return {people,work,
     pay:pay+(g.idle?pay*BigInt(routePercent())/100n:0n)};
 }
@@ -82,7 +83,7 @@ function cloudQuote(run){
   const budget=g.cash-60n*run.pay;
   const cost=budget<0n?0n:budget>price?price:budget;
   const clients=specialized(0)?g.clients:0;
-  const seconds=14+clients+delegatedSeconds();
+  const seconds=14+clients+delegatedSeconds()+g.quant;
   const work=Number(BigInt(run.work*seconds)*cost/price);
   return {price,cost,work,seconds};
 }
@@ -113,6 +114,7 @@ function workTick(time,full){
   if(g.tier>=6&&!ready()&&g.charge<compileLimit())g.charge++;
   advance(run.work);
   g.worked+=run.people;
+  if(g.training)study(1);
   if(g.world&&!ready())campaignTick(run);
   if(!ready()&&g.idle){
     if(specialized(6)&&g.charge>=50)return run.pay+compileBatch(run,2,time);

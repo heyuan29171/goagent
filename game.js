@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const host=typeof gameHost==="undefined"?null:gameHost;
-const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
+const initial = {...modelDefaults,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
   continues:0,version:10,cloud:true,cycle:0,tickets:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
@@ -14,6 +14,7 @@ let g = {...initial};
 try {
   const saved=host?host.saved:JSON.parse(localStorage.getItem(saveKey));
   const data = {...initial,...saved};
+  if(!validModel(data))Object.assign(data,modelDefaults);
   if(saved && saved.restored===undefined)data.restored=2+data.clicks+data.bonus+data.worked;
   if(saved && saved.world===undefined){
     data.done*=data.tier+1;
@@ -225,6 +226,7 @@ function draw(){
   updateBadges();
   guide();
   showChat();
+  renderResearch();
   document.body.classList.toggle("reduced",g.reduced);
   save();
 }
@@ -306,10 +308,12 @@ $("motion").onchange=e=>{g.reduced=e.target.checked;draw()};
 $("close").onclick=()=>$("modal").close();
 $("restart").onclick=()=>{
   if(host)return host.confirmRestart(restartGame);
+  if(g.epoch)return confirm("\u6e05\u7a7a\u5168\u90e8\u8fdb\u5ea6\uff0c\u5305\u62ec\u8f6c\u751f\u548c\u81ea\u7814\u6a21\u578b\uff1f")&&restartGame();
   if(confirm("\u6e05\u7a7a\u5f53\u524d\u8fdb\u5ea6\uff0c\u4ece\u7b2c\u4e00\u884c\u4ee3\u7801\u91cd\u65b0\u5f00\u59cb\uff1f"))restartGame();
 };
-function restartGame(){
-  g={...initial,reduced:g.reduced};
+function restartGame(reborn=false){
+  if(reborn!==true)g={...initial,reduced:g.reduced};
+  next=performance.now()+1000;
   lastManual=-Infinity;
   recent.length=0;
   setFlag($("awayResult"),"hidden",true);
@@ -321,6 +325,7 @@ function restartGame(){
   notify("\u65b0\u7684\u4e00\u5929\u5f00\u59cb\u5566\uff01");
   draw();
 }
+bindResearch();
 bindLab();
 bindViewer();
 bindChat();

@@ -15,7 +15,7 @@ const context = vm.createContext({
   setTimeout(){},clearTimeout(){},setInterval(){},
   localStorage:{getItem(){return null},setItem(){}}
 });
-const code=['lab.js','team.js','abilities.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js']
+const code=['research.js','lab.js','team.js','abilities.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js']
   .map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const sim=vm.runInContext(`(()=>{${code}
   // Advance real transactions without rendering thousands of offscreen frames.
@@ -28,7 +28,7 @@ const sim=vm.runInContext(`(()=>{${code}
   };
   return {deliverTickets,cloudQuote,sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources,
   upgrade,minRank,crewStats,dps,perks,buyAbility,participating,workTick,ready,upgradeCost,target,reviewGoal,
-  trainingPrice,worlds,finished,scale,settleAway,output,advance,
+  trainingPrice,worlds,finished,scale,settleAway,output,advance,trainModel,modelLevel,samples,validModel,
   resetClock:t=>{lastManual=-Infinity;next=t;currentTab="fuel"},
   tick,draw,fee,net,state:()=>g={...initial,level:2,ai:true,agent:true,worked:12,
     tokens:0,rank0:1,factory:1,reduced:true}
@@ -64,10 +64,21 @@ function tapPair(){
 }
 const starts={};
 const variants=process.argv.includes('--compare')?Array.from({length:10},(_,i)=>'omit'+i):[];
-const routes=['passive','partial','cheap','managed','active',...variants,...variants.map(v=>'active'+v)];
+const cycles=process.argv.includes('--cycles');
+const routes=cycles?['managed','cycle1','cycle2','cycle3','cycle4','cycle5','cycle6']:
+  ['passive','partial','cheap','managed','active',...variants,...variants.map(v=>'active'+v)];
+function studyWhenReady(g){
+  if(!g.epoch)return;
+  sim.trainModel(g.training||[3,1,2][sim.modelLevel(g)%3]);
+  assert(sim.validModel(g));
+}
 for(const route of routes){
   const active=route.startsWith('active');
   const g=state(), times=[];
+  if(route.startsWith('cycle')){
+    const epoch=Number(route.slice(5));
+    Object.assign(g,{epoch,distill:epoch-1,inference:epoch-1,quant:epoch-1});
+  }
   now=0;
   sim.resetClock(1000);
   draw();
@@ -76,6 +87,7 @@ for(const route of routes){
     now+=1000;
     tick();
     elapsed++;
+    if(g.epoch)studyWhenReady(g);
     if(!active && g.tier>=3&&!g.idle)nodes.idle.onclick();
     if(active){
       tapPair();
@@ -109,7 +121,7 @@ for(const route of routes){
 // Carry the same team and production into the space campaign.
 // workTick is advanced explicitly below. Don't replay it on button clicks.
 const totals={};
-for(const route of [...routes,'bulk','noCloud','unlimited','tickets']){
+for(const route of cycles?routes:[...routes,'bulk','noCloud','unlimited','tickets']){
   const active=route.startsWith('active');
   const g=state();
   sim.resetClock(Infinity);
@@ -123,6 +135,7 @@ for(const route of [...routes,'bulk','noCloud','unlimited','tickets']){
     const tapping=active&&elapsed<25;
     if(route==='unlimited')g.cash=10n**36n;
     sim.workTick(-Infinity,crewStats());
+    if(g.epoch)studyWhenReady(g);
     now+=1000;
     t++;
     elapsed++;
@@ -154,6 +167,10 @@ for(const route of [...routes,'bulk','noCloud','unlimited','tickets']){
     }
   }
   assert(g.victory);
+  if(g.epoch){
+    assert.equal(sim.modelLevel(g),g.epoch*3);
+    assert.equal(sim.samples(g),0);
+  }
   console.log(route,times.join(' + '),'=',now/1000,'s',sim.crewStats(),g.tech);
   console.log('campaign',route,now/1000+g.elapsed);
   totals[route]=now/1000+g.elapsed;
@@ -166,6 +183,7 @@ for(const route of [...routes,'bulk','noCloud','unlimited','tickets']){
     assert(Math.abs(totals[route]-36000)<1200);
   }
 }
+if(cycles)console.log('All universes (hours)',Object.values(totals).reduce((a,b)=>a+b,0)/3600);
 for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   for(const tokens of [0,1,12,100]){
     const seed={...state(),tier:6,rank1:2,rank4:1,rank5:2,rank6:4,gateway:true,orders:true,idle:true,split:true,inventory:true,free:factory?free:0,

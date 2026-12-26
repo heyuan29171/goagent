@@ -22,7 +22,7 @@ const target = (i,world=g.world) => world?worldGoals[world-1]*48600000:
   i?power(i)*minRank(i)*(240+75*i):0;
 const fee = i => net[i]*(200+100*i);
 const gross = () => crewStats().pay;
-const clickPay = () => (g.level+1 + (g.tier ? Math.floor(net[g.tier]/6) : 0))*scale();
+const clickPay = () => (g.level+1+g.distill + (g.tier ? Math.floor(net[g.tier]/6) : 0))*scale();
 const ready = () => g.done >= target(g.tier);
 
 function testedPercent(){
