@@ -12,6 +12,7 @@ with sync_playwright() as w:
  errors=[]
  p.on("pageerror",lambda e:errors.append(str(e)))
  def tap(id):
+  if id=="quickCode":p.clock.fast_forward(50)
   box=p.locator("#"+id).bounding_box()
   assert box and box["height"]>=44,(id,box)
   x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
@@ -26,6 +27,12 @@ with sync_playwright() as w:
  def capture():
   texts.update(p.locator("body").inner_text().splitlines())
  def click(k,n=1):
+  if k=="code":
+   for _ in range(n):
+    p.clock.fast_forward(50)
+    p.evaluate("document.getElementById('code').click()")
+   capture()
+   return
   p.evaluate("([id,n])=>{while(n--)document.getElementById(id).click()}",[k,n])
   capture()
  def check(c,t=0):
@@ -33,6 +40,11 @@ with sync_playwright() as w:
   assert p.inner_text("#stock")==f"{t} Token"
  capture()
  click("code");check(1)
+ p.evaluate("document.getElementById('quickCode').click()")
+ p.clock.fast_forward(49)
+ p.evaluate("document.getElementById('code').click()")
+ check(1)
+ assert p.evaluate("g.clicks===1")
  assert p.inner_text("#hintTitle").startswith("2 / 8")
  assert p.inner_text("#topic")=="Vibe Coding"
  click("history")
@@ -41,7 +53,10 @@ with sync_playwright() as w:
  assert p.inner_text("#consoleOut")=="Hello, world!"
  click("exitViewer")
  assert p.inner_text("#profit")=="+0.2"
- click("code",9)
+ p.clock.fast_forward(1)
+ p.evaluate("document.getElementById('quickCode').click()")
+ check(2)
+ click("code",8)
  assert p.inner_text("#profit")=="+2.0"
  p.clock.fast_forward(5100)
  assert p.inner_text("#profit")=="0.0"
@@ -49,9 +64,10 @@ with sync_playwright() as w:
  assert p.inner_text("#profit")=="0.0"
  click("code",15);click("plugin");check(0)
  assert p.inner_text("#profit")=="+6.0"
+ p.clock.fast_forward(5100)
  click("code",30);click("ai");check(0)
  click("code",60);click("agent");check(0)
- assert p.inner_text("#profit")=="+72.0"
+ assert p.inner_text("#profit")=="+66.0",p.inner_text("#profit")
  click("code",3);click("pack");check(2,10)
  def badges():
   return p.locator("#views .available").evaluate_all("els=>els.map(e=>e.id)")
@@ -81,7 +97,7 @@ with sync_playwright() as w:
  click("agentsTab")
  for _ in range(7):
   p.clock.fast_forward(120000)
-  p.locator("#roster button").first.evaluate("b=>b.click()")
+  p.locator("#roster article>button").first.evaluate("b=>b.click()")
  assert p.evaluate("g.rank0===8&&production()===40")
  click("acquire")
  assert p.evaluate("g.rank1===1&&crewStats().work===10&&crewStats().people===1")
@@ -135,7 +151,15 @@ with sync_playwright() as w:
    tap("quickCode")
    assert p.evaluate("g.continues===2")
    tap("labLink")
-   assert p.locator("#roster").bounding_box()["y"]>p.locator("#views").bounding_box()["y"]
+   assert 0<p.locator("#agents").bounding_box()["y"]<180
+   tap("projectLink")
+   assert 0<p.locator("#lab").bounding_box()["y"]<180
+   tap("skillLink")
+   assert p.is_visible("#perks")
+   tap("labLink")
+   p.locator(".skillJump").first.tap()
+   assert p.is_visible("#buy-split") and 110<p.locator("#buy-split").bounding_box()["y"]<720
+   tap("labLink")
    p.screenshot(path=out/"lab-phone.png")
    tap("deskLink")
    assert p.is_visible("#factory")
@@ -242,12 +266,37 @@ with sync_playwright() as w:
  for width in [1024,860,768,430,390,320,360]:
   p.set_viewport_size({"width":width,"height":800})
   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  if width<=768:
+   assert p.evaluate("Array.from(document.querySelectorAll('#dock button')).every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)")
   if width==360:p.screenshot(path=out/"mobile.png",full_page=True)
  p.evaluate("window.scrollTo(0,0)")
  tap("viewCode");tap("runCode");tap("exitViewer")
  p.evaluate("()=>{Object.assign(g,{orbit:4,tech:10,free:120000,victory:false,done:0});draw()}")
  click("warp")
  assert p.evaluate("g.free===60000&&g.warps===1&&g.done===target(9)/100")
+ # All three manual inputs share the same clock, including the specialty action.
+ p.evaluate("()=>{g.reasonSteps=0;g.done=target(9)/10;g.free=40000;draw()}")
+ tap("skillLink")
+ p.clock.fast_forward(50)
+ p.evaluate("""()=>{const before=g.clicks;for(let n=0;n<100;n++){
+ document.getElementById(['code','quickCode','buy-reason'][n%3]).click()}
+ if(g.clicks!==before+1||g.reasonSteps!==1)throw Error('cooldown')}""")
+ p.clock.fast_forward(49)
+ click("buy-reason")
+ assert p.evaluate("g.reasonSteps===1")
+ p.clock.fast_forward(1)
+ click("buy-reason")
+ assert p.evaluate("g.reasonSteps===2")
+ tap("projectLink")
+ p.evaluate("()=>{g.free=40000;draw()}")
+ assert p.is_enabled("#actionGo")
+ tap("actionGo")
+ assert p.evaluate("g.tickets===2&&g.free===0&&g.done===target(9)*0.105")
+ p.reload()
+ assert p.evaluate("g.tickets===2&&!ticketsReady()")
+ p.evaluate("()=>{g.free=120000;g.done=target(9)/2;draw()}")
+ click("actionGo")
+ assert p.evaluate("g.tickets===8&&g.free===0")
  p.evaluate("pauseGame()")
  p.evaluate("""()=>{const old={agent:true,ai:true,auto:true,enabled:true,cash:5000,tier:2,team1:2,team2:1,worked:15};localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()

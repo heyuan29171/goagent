@@ -54,6 +54,7 @@
 <div class="inside">
 <p id="brief"></p>
 <progress id="bar"></progress><div class="progressRow"><small id="steps"></small><small id="eta"></small></div>
+<div id="nextAction" hidden><span id="actionInfo"></span><button id="actionGo"></button></div>
 <div class="offerRow"><div><h3 id="offer"></h3><p id="upgradeInfo"></p></div><button id="acquire"></button></div>
 <button id="showBuild" hidden>查看并运行代码</button>
 <div id="cloudPanel" hidden>
@@ -62,7 +63,7 @@
 <p id="cloudInfo"></p>
 <small id="cloudDetail"></small>
 </div>
-<details id="tools" hidden><summary>工作模式与加速</summary>
+<details id="tools" hidden><summary>工作模式与加速 <span id="toolState"></span></summary>
 <div id="modes"><button id="pair">结对编程</button><button id="idle">托管运行</button></div>
 <p id="explain"></p>
 <button id="burst" hidden></button>
@@ -72,10 +73,10 @@
 </div>
 <nav id="views" hidden><button id="agentsTab">Agent</button><button id="abilitiesTab">能力</button><button id="fuelTab">Token 来源</button><button id="shopTab">插件</button></nav>
 <div class="panel purple" id="abilities" hidden>
-<h2>一次性能力</h2>
+<h2>协作与专精</h2>
 <div class="guide"><b id="abilityStatus"></b>
 <label id="soloSwitch" hidden><input type="checkbox" id="solo">只开主力，节省 Token</label>
-<p>每项只买一次。换新工具后，旧工具保留等级和专精。</p></div>
+<p>工具升到 4 级可买专精。自动效果在工具上工时生效，手动操作见各卡说明。</p></div>
 <div id="perks"></div>
 </div>
 <div class="panel mint" id="agents" hidden>
@@ -107,9 +108,11 @@
 </main>
 <nav id="dock" aria-label="快捷操作">
 <button id="quickCode"><svg><use href="#pointer"/></svg><span><span id="quickLabel">写代码</span><b id="quickPay"></b></span></button>
+<button id="projectLink" hidden><svg><use href="#logo"/></svg>项目</button>
+<button id="labLink" hidden><svg><use href="#bot"/></svg>Agent</button>
+<button id="skillLink" hidden><svg><use href="#spark"/></svg>专精</button>
 <button id="deskLink"><svg><use href="#chip"/></svg><span id="deskText">工作台</span></button>
 <button id="shopLink"><svg><use href="#plug"/></svg>插件</button>
-<button id="labLink" hidden><svg><use href="#bot"/></svg>Agent</button>
 </nav>
 <footer><span id="saved"></span><span id="count"></span></footer>
 <dialog id="modal"><h2>游戏设置</h2><p>进度保存在当前浏览器。离线每 2 秒结算 1 秒自动工作，缺少 Token 会停工。完成项目后等你确认下一站。</p>

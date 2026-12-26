@@ -36,10 +36,10 @@ function showChat(){
   if(latest!==lastMessage){reading=null;lastMessage=latest;}
   const index=reading??latest;
   const [topic,...dialogue]=banter[index];
-  $("topic").textContent=topic;
-  $("dialogue").textContent=dialogue.reduce((s,x,i)=>s+(i%2?"\u3000"+x+"\n":x),"").trim();
-  $("history").disabled=!latest;
-  $("history").textContent=index===0?"\u56de\u5230\u6700\u65b0":"\u4e0a\u4e00\u6761";
+  setText($("topic"),topic);
+  setText($("dialogue"),dialogue.reduce((s,x,i)=>s+(i%2?"\u3000"+x+"\n":x),"").trim());
+  setFlag($("history"),"disabled",!latest);
+  setText($("history"),index===0?"\u56de\u5230\u6700\u65b0":"\u4e0a\u4e00\u6761");
 }
 function bindChat(){
   $("history").onclick=()=>{

@@ -12,7 +12,8 @@ function guide(){
     while((taps+(g.ai?Math.floor((g.progress+taps)/3):0))*clickPay()<missing)taps++;
     $("hintTitle").textContent=number+" / 8  \u00b7  "+label;
     $("hint").textContent=detail+(missing?" \u518d\u70b9 "+taps+" \u6b21\u5c31\u591f\u4e86\u3002":"");
-    const target=g.agent&&tab!==currentTab?tab+"Tab":id;
+    const mobile=matchMedia("(max-width:850px)").matches;
+    const target=g.agent&&tab!==currentTab?(mobile?shortcuts[tab]:tab+"Tab"):id;
     previousFocus=$(missing?"code":target);
     previousFocus?.classList.add("suggested");
     $("quickCode").classList.toggle("suggested",!!missing);

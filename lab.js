@@ -46,68 +46,106 @@ function advance(amount){
   }
   if(specialized(9)&&g.done>=reviewGoal(goal))g.done=goal;
 }
+// Tickets accrue at progress boundaries, including those crossed offline.
+const ticketJobs=["核对配送地址","校准换乘时间","复核译文","同步街区地图","备份月面数据","联调供水站","校验航线","调平能源负载","测试星际时钟","复核轨道分配","重跑宇宙样本","合并星系分支"];
+const ticketCost=20000;
+function ticketsReady(){
+  if(!g.world||g.tech<10||ready())return 0;
+  const goal=target(9);
+  const remaining=(specialized(9)?reviewGoal(goal):goal)-g.done;
+  const unlocked=Math.min(18,Math.floor(g.done/(goal/20)));
+  return Math.max(0,Math.min(unlocked-g.tickets,Math.floor(g.free/ticketCost),Math.ceil(remaining/(goal/400))));
+}
+function deliverTickets(){
+  const n=ticketsReady();
+  if(!n)return;
+  g.free-=ticketCost*n;
+  g.tickets+=n;
+  advance(target(9)/400*n);
+  notify(ticketJobs[g.world-1]+" · 交付 "+n+" 单，推进 "+n/4+"%");
+}
+function renderTickets(){
+  const panel=$("nextAction"),btn=$("actionGo");
+  setFlag(panel,"hidden",!g.world||ready());
+  if(panel.hidden)return;
+  const n=ticketsReady(),pct=Math.min(90,(g.tickets+1)*5);
+  const next=g.tech<10?"微调升到 10 级后开放工单":g.tickets===18?"本关工单已清空":g.done<target(9)/100*pct?"下张工单 "+pct+"% · 每单 +0.25%":"每单 2 万 Token，现有 "+fmt(g.free);
+  setText($("actionInfo"),ticketJobs[g.world-1]+" · "+g.tickets+"/18\n"+(n?"消耗 "+fmt(n*ticketCost)+" Token · 推进 "+n/4+"%":next));
+  setText(btn,n?"交付 "+n+" 单":g.tech<10?"去微调":g.tickets===18?"已完成":g.done<target(9)/100*pct?"未开放":"缺 Token");
+  setFlag(btn,"disabled",!n&&g.tech===10);
+}
 function updateLab(){
   const i=g.tier,end=i===9;
-  $("lab").hidden=!g.agent;
-  $("showBuild").hidden=!g.launched;
-  $("hintTitle").textContent="\u4e0b\u4e00\u6b65";
-  $("hint").textContent=!g.clicks?"\u70b9\u51fb\u5c4f\u5e55\u5199\u4ee3\u7801\u3002\u6512\u5230 10 \u5143\uff0c\u5347\u7ea7\u7f16\u8f91\u5668\u63d2\u4ef6\u3002":
-    !g.ai?"\u89e3\u9501 TRAY\uff0c\u5199\u4e09\u884c\u5c31\u591a\u8d5a\u4e00\u884c\u3002":"\u89e3\u9501\u57fa\u7840 Agent\uff0c\u8ba9\u5b83\u5e2e\u4f60\u8d5a\u94b1\u3002";
+  setFlag($("lab"),"hidden",!g.agent);
+  setFlag($("showBuild"),"hidden",!g.launched);
   $("helper").style.filter="hue-rotate("+i*32+"deg)";
   $("scene").style.setProperty("--sun",i*3+"deg");
   $("scene").classList.toggle("launched",g.launched);
-  $("lights").hidden=!g.launched;
+  setFlag($("lights"),"hidden",!g.launched);
   if(!g.agent)return;
   const [title,brief]=g.world?worlds[g.world-1]:projects[i].slice(2);
   const full=crewStats(),live=crewStats(g.free+g.tokens+production());
-  $("cloudPanel").hidden=!g.world||finished();
+  setFlag($("cloudPanel"),"hidden",!g.world||finished());
   if(g.world&&!finished()){
     const quote=cloudQuote(live);
     $("cloud").checked=g.cloud;
-    $("cloudTimer").textContent=ready()?"已停租":!g.cloud?"已关闭":!live.work?"等 Token":(60-g.cycle%60)+" 秒后结算";
-    $("cloudInfo").textContent="每工作 60 秒最多花 "+fmt(quote.price)+" 元，推进 "+quote.seconds+" 秒。预留 60 秒收入，钱少就按比例租。";
+    setText($("cloudTimer"),ready()?"已停租":!g.cloud?"已关闭":!live.work?"等 Token":(60-g.cycle%60)+" 秒后结算");
+    setText($("cloudInfo"),"每工作 60 秒最多花 "+fmt(quote.price)+" 元，推进 "+quote.seconds+" 秒。预留 60 秒收入，钱少就按比例租。");
     const context=specialized(1)?" · 下关压缩包 +"+Math.floor(g.contextTokens/12000)+"%":"";
-    $("cloudDetail").textContent=(g.cloud&&!ready()&&live.work?"按当前余额可租 "+fmt(quote.cost)+" 元，推进 "+fmt(quote.work)+" 格":"暂停时不扣费")+context;
+    setText($("cloudDetail"),(g.cloud&&!ready()&&live.work?"按当前余额可租 "+fmt(quote.cost)+" 元，推进 "+fmt(quote.work)+" 格":"暂停时不扣费")+context);
   }
+  renderTickets();
   const shortage=full.people-production();
-  $("chapter").textContent=g.world?"\u661f\u9645 "+g.world+" / 12":"\u9879\u76ee "+i+" / 9";
-  $("project").textContent=finished()?"\u2605 \u4f60\u5f81\u670d\u4e86\u5b87\u5b99\uff01":title;
-  $("brief").textContent=finished()?"\u4ece\u4e00\u4e2a\u5c0f\u722c\u866b\uff0c\u5230\u6574\u4e2a\u5b87\u5b99\u90fd\u5728\u8fd0\u884c\u4f60\u7684\u4ee3\u7801\u3002":brief;
-  $("bar").max=i?target(i):fee(0);
-  $("bar").value=i?g.done:Math.min(Number(g.cash),fee(0));
-  $("steps").textContent=i?(ready()?"\u4ea4\u4ed8 "+fmt(target(i))+" \u683c":"\u8fd8\u5dee "+fmt(target(i)-g.done)+" \u683c"):
-    "\u5de5\u574a\u8d44\u91d1 "+fmt(Math.min(Number(g.cash),fee(0)))+" / "+fmt(fee(0))+" \u5143";
-  $("tools").hidden=i<3;
+  setText($("chapter"),g.world?"\u661f\u9645 "+g.world+" / 12":"\u9879\u76ee "+i+" / 9");
+  setText($("project"),finished()?"\u2605 \u4f60\u5f81\u670d\u4e86\u5b87\u5b99\uff01":title);
+  setText($("brief"),finished()?"\u4ece\u4e00\u4e2a\u5c0f\u722c\u866b\uff0c\u5230\u6574\u4e2a\u5b87\u5b99\u90fd\u5728\u8fd0\u884c\u4f60\u7684\u4ee3\u7801\u3002":brief);
+  setFlag($("bar"),"max",i?target(i):fee(0));
+  setFlag($("bar"),"value",i?g.done:Math.min(Number(g.cash),fee(0)));
+  if(!g.world||ready())setText($("steps"),i?(ready()?"\u4ea4\u4ed8 "+fmt(target(i))+" \u683c":"\u8fd8\u5dee "+fmt(target(i)-g.done)+" \u683c"):
+    "\u5de5\u574a\u8d44\u91d1 "+fmt(Math.min(Number(g.cash),fee(0)))+" / "+fmt(fee(0))+" \u5143");
+  setFlag($("tools"),"hidden",i<3);
+  const state=[g.idle?"托管":"结对"];
+  if(i>=6&&!ready())state.push(g.idle&&specialized(6)?"连编 "+g.charge+"/50":g.charge>=25?"可编译":"编译 "+g.charge+"/25");
+  if(g.world&&g.tech===10&&!ready())state.push("跃迁 "+g.warps+"/5");
+  setText($("toolState"),state.join(" · "));
   const finishAt=specialized(9)?reviewGoal(target(i)):target(i);
-  const seconds=live.work?Math.ceil((finishAt-g.done)/live.work):0;
+  const nextJob=g.world&&g.tech===10&&g.tickets<18?target(9)/20*(g.tickets+1):0;
+  const untilJob=nextJob>g.done&&nextJob<finishAt;
+  const seconds=live.work?Math.ceil(((untilJob?nextJob:finishAt)-g.done)/live.work):0;
   const eta=seconds<60?seconds+" \u79d2":seconds<3600?Math.ceil(seconds/60)+" \u5206":fmt(seconds/3600)+" \u5c0f\u65f6";
-  $("eta").textContent=i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":"\u6309\u57fa\u7840\u901f\u5ea6\u7ea6 "+eta;
-  $("warp").hidden=!g.world||g.tech<10||ready();
-  $("warp").disabled=g.free<60000||g.warps>=5;
-  $("warp").textContent=g.warps>=5?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(specialized(4)&&g.idle?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +"+(specialized(4)?1:0.5)+"% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21";
+  setText($("eta"),i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":(untilJob?"距工单约 ":"按基础速度约 ")+eta);
+  if(g.world&&!ready()){
+    setText($("steps"),(100*g.done/target(9)).toFixed(2)+"% · "+(specialized(9)?94:100)+"% 验收");
+  }
+  setFlag($("warp"),"hidden",!g.world||g.tech<10||ready());
+  setFlag($("warp"),"disabled",g.free<60000||g.warps>=5);
+  setText($("warp"),g.warps>=5?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(specialized(4)&&g.idle?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +"+(specialized(4)?1:0.5)+"% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21");
   $("pair").classList.toggle("selected",!g.idle);
   $("idle").classList.toggle("selected",g.idle);
-  $("explain").textContent=g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002";
-  $("burst").hidden=i<6||ready();
-  $("burst").disabled=g.charge<25||!live.work;
-  $("burst").textContent=(specialized(6)&&g.idle)?"\u6258\u7ba1\u8fde\u7f16 \u00b7 "+g.charge+"/50 \u79d2":g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":
-    "\u7f16\u8bd1 \u00d7"+Math.floor(g.charge/25)+" \u00b7 \u672c\u6b21\u63a8\u8fdb "+compileSeconds()+" \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165";
-  $("offer").textContent=end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
-    "\u89e3\u9501 "+toolNames[i+1];
-  $("upgradeInfo").textContent=end?(finished()?"\u770b\u770b\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u3002":"\u5b8c\u6210\u9879\u76ee\u540e\u524d\u5f80\u4e0b\u4e00\u7ad9\u3002"):
+  setText($("explain"),g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002");
+  setFlag($("burst"),"hidden",i<6||ready());
+  setFlag($("burst"),"disabled",g.charge<25||!live.work);
+  setText($("burst"),(specialized(6)&&g.idle)?"\u6258\u7ba1\u8fde\u7f16 \u00b7 "+g.charge+"/50 \u79d2":g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":
+    "\u7f16\u8bd1 \u00d7"+Math.floor(g.charge/25)+" \u00b7 \u672c\u6b21\u63a8\u8fdb "+compileSeconds()+" \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165");
+  setText($("offer"),end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
+    "\u89e3\u9501 "+toolNames[i+1]);
+  let info=end?(finished()?"\u770b\u770b\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u3002":"\u5b8c\u6210\u9879\u76ee\u540e\u524d\u5f80\u4e0b\u4e00\u7ad9\u3002"):
     "+"+fmt(dps(i+1,1))+" DPS \u00b7 +"+fmt(output(i+1))+" \u5143/\u79d2";
-  if(!rankReady())$("upgradeInfo").textContent=toolNames[i]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
-  if(!end)$("upgradeInfo").textContent+=" \u00b7 "+projects[i+1][1]+" \u6a21\u578b \u00b7 "+agentSkills[i+1].split(" \u00b7 ")[0];
-  $("acquire").disabled=finished()||!rankReady()||!ready()||(!end&&g.cash<fee(i));
-  $("acquire").textContent=end?(finished()?"\u5df2\u5b8c\u6210":g.world===worlds.length?"\u5f81\u670d\u5b87\u5b99":g.world?"\u7ee7\u7eed":"\u53d1\u5e03\u5c0f\u9547"):
-    (ready()?"\u89e3\u9501":"\u5148\u5b8c\u6210\u9879\u76ee")+" \u00b7 "+fmt(fee(i))+" \u5143";
-  if(!rankReady())$("acquire").textContent="\u5148\u5347\u5230 Lv."+minRank(i);
-  $("hintTitle").textContent=shortage>0?"\u4ea7\u7ebf\u4e0d\u8db3":"\u4e0b\u4e00\u6b65";
-  $("hint").textContent=shortage>0?
+  if(!rankReady())info=toolNames[i]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
+  if(!end)info+=" \u00b7 "+projects[i+1][1]+" \u6a21\u578b \u00b7 "+agentSkills[i+1].split(" \u00b7 ")[0];
+  setText($("upgradeInfo"),info);
+  setFlag($("acquire"),"disabled",finished()||!rankReady()||!ready()||(!end&&g.cash<fee(i)));
+  setText($("acquire"),end?(finished()?"\u5df2\u5b8c\u6210":g.world===worlds.length?"\u5f81\u670d\u5b87\u5b99":g.world?"\u7ee7\u7eed":"\u53d1\u5e03\u5c0f\u9547"):
+    (ready()?"\u89e3\u9501":"\u5148\u5b8c\u6210\u9879\u76ee")+" \u00b7 "+fmt(fee(i))+" \u5143");
+  if(!rankReady())setText($("acquire"),"\u5148\u5347\u5230 Lv."+minRank(i));
+  if(!g.tier)return;
+  setText($("hintTitle"),shortage>0?"\u4ea7\u7ebf\u4e0d\u8db3":"\u4e0b\u4e00\u6b65");
+  setText($("hint"),shortage>0?
     "\u6bcf\u79d2\u8fd8\u5dee "+shortage+" Token\u3002\u5347\u7ea7\u4ea7\u7ebf\uff0c\u6216\u5148\u624b\u52a8\u4e70\u4e00\u5305\u3002":
     !rankReady()?toolNames[i]+" \u8fd8\u5dee "+(minRank(i)-countAt(i))+" \u7ea7\u3002\u6512\u591f "+fmt(upgradeCost(i))+" \u5143\u5c31\u80fd\u518d\u5347\u4e00\u7ea7\u3002":
     finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(BigInt(fee(i))-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
-    "\u7ed9 Agent \u5347\u7ea7\uff0c\u63d0\u9ad8 DPS\u3002\u591a\u4f59\u7684 Token \u53ef\u4ee5\u7528\u4e8e\u7814\u53d1\u3002";
+    g.world?(g.tech<10?"在 Token 来源里微调到 10 级，开启跃迁和星际工单。":"每推进 5% 解锁一张工单，每单花 2 万 Token 推进 0.25%，可攒着一起交。"):
+    "升级 Agent 或在专精卡查看触发方式。");
 }
 function compileBatch(live,count,time){
   if(!live.work||g.charge<count*25||ready())return 0n;
@@ -122,6 +160,12 @@ function compileBatch(live,count,time){
   return reward;
 }
 function bindLab(){
+  $("actionGo").onclick=()=>{
+    tick();
+    if(g.tech<10){openTab("fuel","train");return;}
+    deliverTickets();
+    draw();
+  };
   for(const id of ["pair","idle"])$(id).onclick=()=>{
     tick();
     if(g.tier>=3)g.idle=id==="idle";
@@ -163,7 +207,7 @@ function bindLab(){
       if(g.world===worlds.length)g.victory=true;
       else{
         g.world++;
-        g.warps=0;
+        g.warps=g.tickets=0;
         g["start"+stage()]=2+g.clicks+g.bonus+g.worked;
         g.done=g.charge=0;
       }

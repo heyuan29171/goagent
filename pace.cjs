@@ -5,12 +5,12 @@ const assert = require('node:assert/strict');
 const nodes = {};
 function element(id) {
   return nodes[id] ??= {
-    classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},getBoundingClientRect(){return {}}
+    append(){},classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},getBoundingClientRect(){return {}}
   };
 }
 let now = 0;
 const context = vm.createContext({
-  document:{body:element('body'),getElementById:element,querySelector:element},
+  document:{createElement:()=>({}),body:element('body'),getElementById:element,querySelector:element},
   performance:{now:()=>now}, matchMedia:()=>({matches:true}),
   setTimeout(){},clearTimeout(){},setInterval(){},
   localStorage:{getItem(){return null},setItem(){}}
@@ -26,10 +26,10 @@ const sim=vm.runInContext(`(()=>{${code}
     $("burst").hidden=g.tier<6;
     showProfit(performance.now());
   };
-  return {cloudQuote,sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources,
+  return {deliverTickets,cloudQuote,sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources,
   upgrade,minRank,crewStats,dps,perks,buyAbility,participating,workTick,ready,upgradeCost,target,reviewGoal,
   trainingPrice,worlds,finished,scale,settleAway,output,advance,
-  resetClock:t=>{next=t;currentTab="fuel"},
+  resetClock:t=>{lastManual=-Infinity;next=t;currentTab="fuel"},
   tick,draw,fee,net,state:()=>g={...initial,level:2,ai:true,agent:true,worked:12,
     tokens:0,rank0:1,factory:1,reduced:true}
 }})()`,context);
@@ -56,6 +56,12 @@ for(let i=0;i<10;i++){
   if(i)assert.equal(dps(i,1),10*dps(i-1,1));
   if(i)assert.equal(sim.output(i),10n*sim.output(i-1));
 }
+function tapPair(){
+  nodes.code.onclick({});
+  now+=500;
+  nodes.code.onclick({});
+  now-=500;
+}
 const starts={};
 const variants=process.argv.includes('--compare')?Array.from({length:10},(_,i)=>'omit'+i):[];
 const routes=['passive','partial','cheap','managed','active',...variants,...variants.map(v=>'active'+v)];
@@ -72,8 +78,7 @@ for(const route of routes){
     elapsed++;
     if(!active && g.tier>=3&&!g.idle)nodes.idle.onclick();
     if(active){
-      nodes.code.onclick({});
-      nodes.code.onclick({});
+      tapPair();
       if(g.tier>=6&&!nodes.burst.disabled&&!nodes.burst.hidden)nodes.burst.onclick();
     }
     assert(g.cash>=0 && g.tokens===0);
@@ -103,11 +108,11 @@ for(const route of routes){
 }
 // Carry the same team and production into the space campaign.
 // workTick is advanced explicitly below. Don't replay it on button clicks.
-sim.resetClock(Infinity);
 const totals={};
-for(const route of [...routes,'bulk','noCloud','unlimited']){
+for(const route of [...routes,'bulk','noCloud','unlimited','tickets']){
   const active=route.startsWith('active');
   const g=state();
+  sim.resetClock(Infinity);
   Object.assign(g,starts[route]??starts.managed);
   now=0;
   if(route==="noCloud")g.cloud=false;
@@ -121,8 +126,9 @@ for(const route of [...routes,'bulk','noCloud','unlimited']){
     now+=1000;
     t++;
     elapsed++;
-    if(tapping){nodes.code.onclick({});nodes.code.onclick({});}
+    if(tapping)tapPair();
     if(active&&g.charge>=25)nodes.burst.onclick();
+    if(route==="tickets"&&t%60===0)sim.deliverTickets();
     if(t%60===0){
       improveSupply(g);
       if(route==='bulk'){
@@ -230,7 +236,7 @@ for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
     factory:4,charge:50,idle:true});
   const goal=sim.target(g.tier);
   for(let i=0;i<10;i++)g['rank'+i]=4;
-  for(let n=0;n<90;n++)nodes.code.onclick({});
+  for(let n=0;n<90;n++){now+=50;nodes.code.onclick({});}
   assert.equal(g.free,450);
   assert.equal(g.reasonSteps,50);
   assert.equal(g.done,5*Math.floor(goal/100*1.6));

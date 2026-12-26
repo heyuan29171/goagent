@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const host=typeof gameHost==="undefined"?null:gameHost;
 const initial = {cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  continues:0,version:10,cloud:true,cycle:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
+  continues:0,version:10,cloud:true,cycle:0,tickets:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -75,7 +75,7 @@ try {
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
     data.world<=worlds.length && sources.every(s=>data[s.id]<=4) && data.tech<=10 &&
-    data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 && data.cycle<180 && data.clients<=6 && data.contextTokens<=60000 && data.contextUsed<=5 &&
+    data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 && data.tickets<=18 && data.cycle<180 && data.clients<=6 && data.contextTokens<=60000 && data.contextUsed<=5 &&
     (!data.tier||data.agent) && (!data.idle||data.tier>=3)) g=data;
 } catch {}
 if(host&&host.saved!==undefined&&!g.savedAt)throw new Error("Invalid save");
@@ -87,17 +87,18 @@ function save(){
   }
   try {
     localStorage.setItem(saveKey,JSON.stringify({...g,cash:String(g.cash)}));
-    $("saved").textContent="\u2713 \u5df2\u81ea\u52a8\u4fdd\u5b58\u5230\u672c\u673a";
-  } catch { $("saved").textContent="\u6d4f\u89c8\u5668\u672a\u5141\u8bb8\u4fdd\u5b58\uff0c\u5173\u95ed\u540e\u8fdb\u5ea6\u4f1a\u4e22\u5931"; }
+    setText($("saved"),"\u2713 \u5df2\u81ea\u52a8\u4fdd\u5b58\u5230\u672c\u673a");
+  } catch { setText($("saved"),"\u6d4f\u89c8\u5668\u672a\u5141\u8bb8\u4fdd\u5b58\uff0c\u5173\u95ed\u540e\u8fdb\u5ea6\u4f1a\u4e22\u5931"); }
 }
 let hideTimer;
 function notify(msg){
-  $("message").textContent=msg;
+  setText($("message"),msg);
   clearTimeout(hideTimer);
-  hideTimer=setTimeout(()=>$("message").textContent="",1600);
+  hideTimer=setTimeout(()=>setText($("message"),"",1600));
 }
+let sceneVisible=true;
 function float(text,x,y){
-  if(g.reduced || matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(!sceneVisible||g.reduced || matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const node=document.createElement("span");
   node.className="float";
   node.textContent=text;
@@ -127,12 +128,13 @@ function unlocked(id){
 }
 function card(id,verb,owned){
   const b=$(id), ok=unlocked(id);
-  b.disabled=!ok||g.cash<price(id);
+  setFlag(b,"disabled",!ok||g.cash<price(id));
   b.classList.toggle("done",owned);
-  b.textContent=owned?(id==="plugin"?"\u2713 \u5df2\u6ee1\u7ea7":"\u2713 \u5df2\u89e3\u9501"):
+  const label=owned?(id==="plugin"?"\u2713 \u5df2\u6ee1\u7ea7":"\u2713 \u5df2\u89e3\u9501"):
     !ok?"\u672a\u5f00\u653e":verb+" "+price(id)+" \u5143";
-  b.title=ok&&b.disabled?"\u8fd8\u5dee "+(price(id)-Number(g.cash))+" \u5143":"";
-  if(b.title)b.innerHTML+="<small>"+b.title+"</small>";
+  const title=ok&&b.disabled?"\u8fd8\u5dee "+(price(id)-Number(g.cash))+" \u5143":"";
+  if(b.title!==title)b.title=title;
+  setButton(b,label,title);
 }
 // Charge one yuan per consumed Token, regardless of when it was bought.
 const recent=[];
@@ -153,44 +155,73 @@ function showProfit(now){
   node.classList.toggle("negative",total<0);
 }
 const delegating=()=>g.tier>=5;
-function draw(){
-  const prompt=delegating();
-  const label=prompt?"\u70b9\u51fb\u53d1\u9001\u201c\u7ee7\u7eed\u201d":"\u70b9\u51fb\u5199\u4ee3\u7801";
-  $("actionLabel").textContent=label;
-  $("quickLabel").textContent=prompt?label:"\u5199\u4ee3\u7801";
-  $("code").setAttribute?.("aria-label",label);
-  $("quickCode").classList.toggle("promptMode",prompt);
-  $("pluginTech").textContent=prompt?"\u63d0\u793a\u8bcd\u6a21\u677f \u00b7 \u628a\u6574\u6bb5\u9700\u6c42\u538b\u6210\u4e24\u4e2a\u5b57\u3002":
-    ["\u4ee3\u7801\u7247\u6bb5 \u00b7 \u5c11\u6572\u51e0\u6b21\u952e\u3002","\u8bed\u6cd5\u6811\u5206\u6790 \u00b7 \u62ec\u53f7\u4ea4\u7ed9\u63d2\u4ef6\u3002","\u667a\u80fd\u91cd\u6784 \u00b7 \u53d8\u91cf\u540d\u7ec8\u4e8e\u80fd\u770b\u61c2\u4e86\u3002","\u667a\u80fd\u91cd\u6784\u5df2\u542f\u7528\u3002"][g.level];
-  showProfit(performance.now());
-  const rate=clickPay();
-  $("cash").textContent=wallet();
-  $("cash").classList.toggle("large",g.cash>=1000000);
-  $("rate").textContent=fmt(rate);
-
-  $("gain").textContent="+"+fmt(rate)+" \u5143";
-  $("level").textContent="Lv."+g.level;
-  $("effect").textContent=fmt(rate)+(g.level<3?" \u2192 "+fmt(rate+scale()):"")+" \u5143/\u6b21";
-  $("agentHint").textContent=g.ai?"\u81ea\u52a8\u6267\u884c \u00b7 1 DPS\uff0c\u6bcf\u79d2\u7528 1 Token\u3002":"\u5148\u89e3\u9501 TRAY\uff0c\u8ba9 AI \u4ece\u8865\u5168\u5230\u63a5\u624b\u4efb\u52a1\u3002";
-  card("plugin","\u5347\u7ea7",g.level===3);
-  card("ai","\u89e3\u9501",g.ai);
-  card("agent","\u89e3\u9501",g.agent);
-  $("supply").hidden=$("helper").hidden=!g.agent;
-  $("pack").textContent="\u4e70\u4e00\u5305 \u00b7 10 \u5143";
-  $("pack").disabled=g.cash<10;
-  $("aiMeter").hidden=!g.ai;
-  $("aiMeter").textContent="AI \u8865\u5168 "+"\u25cf".repeat(g.progress)+"\u25cb".repeat(3-g.progress);
+function setText(el,value){
+  if(el.textContent!==value)el.textContent=value;
+}
+function setFlag(el,key,value){
+  if(el[key]!==value)el[key]=value;
+}
+function setButton(el,label,detail=""){
+  if(el._label===label&&el._detail===detail)return;
+  el._label=label;
+  el._detail=detail;
+  el.textContent=label;
+  if(detail){
+    const small=document.createElement("small");
+    small.textContent=detail;
+    el.append(small);
+  }
+}
+function drawSource(){
   // The first two sample lines are already in the editor on day one.
   const lines=2+g.clicks+g.bonus+g.worked;
   const start=Math.max(0,lines-2);
-  $("source").innerHTML=[0,1,2].map(i=>'<span>'+(lines>=10000?"&rsaquo;":String(start+i+1).padStart(2,"0"))+'</span>'+
+  const markup=[0,1,2].map(i=>'<span>'+(lines>=10000?"&rsaquo;":String(start+i+1).padStart(2,"0"))+'</span>'+
     (start+i<lines?sourceLine(start+i):"")).join("\n");
-  $("count").textContent="\u624b\u5199 "+fmt(g.clicks-g.continues)+" \u884c \u00b7 AI "+fmt(g.bonus+g.continues)+" \u884c \u00b7 Agent "+fmt(g.worked)+" \u884c"+
-    (prompt?" \u00b7 \u5df2\u53d1\u201c\u7ee7\u7eed\u201d "+fmt(g.continues)+" \u6b21":"");
+  if($("source")._markup!==markup)$("source").innerHTML=$("source")._markup=markup;
+}
+if(typeof IntersectionObserver!=="undefined"){
+  new IntersectionObserver(([entry])=>{
+    sceneVisible=entry.isIntersecting;
+    $("scene").classList.toggle("offscreen",!sceneVisible);
+    if(sceneVisible)drawSource();
+  }).observe($("scene"));
+}
+function draw(){
+  const prompt=delegating();
+  const label=prompt?"\u70b9\u51fb\u53d1\u9001\u201c\u7ee7\u7eed\u201d":"\u70b9\u51fb\u5199\u4ee3\u7801";
+  setText($("actionLabel"),label);
+  setText($("quickLabel"),prompt?label:"\u5199\u4ee3\u7801");
+  if($("code").getAttribute?.("aria-label")!==label)$("code").setAttribute?.("aria-label",label);
+  $("quickCode").classList.toggle("promptMode",prompt);
+  setText($("pluginTech"),prompt?"\u63d0\u793a\u8bcd\u6a21\u677f \u00b7 \u628a\u6574\u6bb5\u9700\u6c42\u538b\u6210\u4e24\u4e2a\u5b57\u3002":
+    ["\u4ee3\u7801\u7247\u6bb5 \u00b7 \u5c11\u6572\u51e0\u6b21\u952e\u3002","\u8bed\u6cd5\u6811\u5206\u6790 \u00b7 \u62ec\u53f7\u4ea4\u7ed9\u63d2\u4ef6\u3002","\u667a\u80fd\u91cd\u6784 \u00b7 \u53d8\u91cf\u540d\u7ec8\u4e8e\u80fd\u770b\u61c2\u4e86\u3002","\u667a\u80fd\u91cd\u6784\u5df2\u542f\u7528\u3002"][g.level]);
+  showProfit(performance.now());
+  const rate=clickPay();
+  setText($("cash"),wallet());
+  $("cash").classList.toggle("large",g.cash>=1000000);
+  setText($("rate"),fmt(rate));
+
+  setText($("gain"),"+"+fmt(rate)+" \u5143");
+  setText($("level"),"Lv."+g.level);
+  setText($("effect"),fmt(rate)+(g.level<3?" \u2192 "+fmt(rate+scale()):"")+" \u5143/\u6b21");
+  setText($("agentHint"),g.ai?"\u81ea\u52a8\u6267\u884c \u00b7 1 DPS\uff0c\u6bcf\u79d2\u7528 1 Token\u3002":"\u5148\u89e3\u9501 TRAY\uff0c\u8ba9 AI \u4ece\u8865\u5168\u5230\u63a5\u624b\u4efb\u52a1\u3002");
+  card("plugin","\u5347\u7ea7",g.level===3);
+  card("ai","\u89e3\u9501",g.ai);
+  card("agent","\u89e3\u9501",g.agent);
+  setFlag($("supply"),"hidden",!g.agent);
+  setFlag($("helper"),"hidden",!g.agent);
+  setText($("pack"),"\u4e70\u4e00\u5305 \u00b7 10 \u5143");
+  setFlag($("pack"),"disabled",g.cash<10);
+  setFlag($("aiMeter"),"hidden",!g.ai);
+  setText($("aiMeter"),"AI \u8865\u5168 "+"\u25cf".repeat(g.progress)+"\u25cb".repeat(3-g.progress));
+  if(sceneVisible)drawSource();
+  setText($("count"),"\u624b\u5199 "+fmt(g.clicks-g.continues)+" \u884c \u00b7 AI "+fmt(g.bonus+g.continues)+" \u884c \u00b7 Agent "+fmt(g.worked)+" \u884c"+
+    (prompt?" \u00b7 \u5df2\u53d1\u201c\u7ee7\u7eed\u201d "+fmt(g.continues)+" \u6b21":""));
   updateLab();
   showTeam();
-  $("quickPay").textContent="+"+fmt(rate);
-  $("labLink").hidden=!g.agent;
+  setText($("quickPay"),"+"+fmt(rate));
+  for(const id of ["labLink","skillLink","projectLink"])setFlag($(id),"hidden",!g.agent);
   updateBadges();
   guide();
   showChat();
@@ -208,6 +239,12 @@ function tick(){
   const now=performance.now();
   if(now<next)return showProfit(now);
   if(!g.tokens&&!production()&&!g.free){next=now+1000;return showProfit(now);}
+  // Preserve the five-second wage window after a long foreground stall.
+  const skipped=Math.floor((now-next)/1000)-5;
+  if(skipped>30){
+    settleAway(skipped*2000);
+    next+=skipped*1000;
+  }
   const full=crewStats();
   let income=0n;
   while(next<=now){
@@ -218,7 +255,12 @@ function tick(){
   if(income)float("+"+fmt(income),18,70);
   draw();
 }
-$("code").onclick=e=>{
+const manualCooldown=50;
+let lastManual=-Infinity;
+function manualAction(e){
+  const now=performance.now();
+  if(now-lastManual<manualCooldown)return false;
+  lastManual=now;
   tick();
   g.clicks++;
   if(delegating())g.continues++;
@@ -230,11 +272,13 @@ $("code").onclick=e=>{
   if(extra&&!g.idle)advance(power(g.tier)*(g.tier>=3?2:1));
   const rate=clickPay();
   changeCash(rate*(extra?2:1));
-  const rect=$("scene").getBoundingClientRect();
-  float("+"+fmt(rate),e.detail?(e.clientX-rect.left)*100/rect.width:50,e.detail?(e.clientY-rect.top)*100/rect.height:50);
+  const rect=e.detail&&sceneVisible&&!g.reduced?$("scene").getBoundingClientRect():null;
+  float("+"+fmt(rate),rect?(e.clientX-rect.left)*100/rect.width:50,rect?(e.clientY-rect.top)*100/rect.height:50);
   if(extra)float("AI +"+fmt(rate),72,42);
   draw();
-};
+  return true;
+}
+$("code").onclick=manualAction;
 for(const id of ["plugin","ai","agent","pack"]){
   $(id).onclick=()=>{
     tick();
@@ -266,9 +310,11 @@ $("restart").onclick=()=>{
 };
 function restartGame(){
   g={...initial,reduced:g.reduced};
+  lastManual=-Infinity;
   recent.length=0;
-  $("awayResult").hidden=true;
+  setFlag($("awayResult"),"hidden",true);
   currentTab="agents";
+  markSection("");
   $("bulk").checked=false;
   $("tools").open=false;
   $("modal").close();
@@ -281,7 +327,7 @@ bindChat();
 bindTeam();
 bindAbilities();
 $("quickCode").onclick=()=>{
-  $("code").click();
+  if(!manualAction({}))return;
   if(!g.reduced&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
     $("cash").animate([{color:"#bd5314",transform:"scale(1.2)"},{color:"inherit",transform:"scale(1)"}],{duration:220});
   }
@@ -289,6 +335,8 @@ $("quickCode").onclick=()=>{
 $("deskLink").onclick=()=>g.agent?openTab("fuel"):window.scrollTo(0,0);
 $("shopLink").onclick=()=>openTab("shop");
 $("labLink").onclick=()=>openTab("agents");
+$("skillLink").onclick=()=>openTab("abilities");
+$("projectLink").onclick=()=>showProject();
 bindAway();
 if(host)host.bind(pauseGame,()=>{if(away&&!document.hidden)resumeGame()});
 resumeGame();

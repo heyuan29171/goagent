@@ -81,7 +81,7 @@ dialog::backdrop{background:#27233c80}
 #githubStar{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;margin:20px;padding:5px 10px;border:var(--edge);border-radius:14px;background:#fff0b2;color:var(--ink);font-size:14px;font-weight:bold;text-decoration:none;box-shadow:0 3px var(--ink)}
 #githubStar span{font-size:22px;color:#ae5a00}
 #githubStar:hover,#githubStar:focus-visible{background:#ffdc70}
-.reduced *{animation:none!important}
+.reduced *,.reduced #source:after,.scene.offscreen *,.scene.offscreen #source:after{animation:none!important}
 #dock{display:none}
 #viewCode{margin-left:auto;margin-right:10px;background:#c9f6e6}
 #awayResult{width:100%;margin-bottom:12px;background:#fff0bc}
@@ -257,6 +257,12 @@ aside>.panel{flex:none}
 #roster b{display:block;color:#206b55;font-size:14px;margin-top:3px}
 #roster p{font-size:12px;margin:2px 0}
 #roster .skillNote{display:block;font-size:12px;color:#61547b;line-height:1.5}
+#roster .skillJump{display:inline-flex;margin-top:5px;background:#eee6ff;color:#5d388c;font-size:12px;padding:4px 8px;max-width:100%;min-width:0;min-height:34px;border:1px solid #b9a4df;box-shadow:none;border-radius:9px}
+#toolState{display:block;font-size:12px;color:#4c4169;margin-top:4px}
+#nextAction{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px;padding:9px 11px;border-radius:12px;background:#e2f8ef;border:1px solid #82beae}
+#actionInfo{font-size:12px;line-height:1.6;white-space:pre-line}
+#actionGo{background:#a5e9d2;font-size:13px;padding:0 9px;flex-shrink:0}
+#actionGo:disabled{background:#f1eef6}
 #roster h3,#offer{overflow-wrap:anywhere}
 #quickLabel{font-weight:inherit}
 #dock #quickCode.promptMode svg{display:none}
@@ -292,8 +298,21 @@ aside>.panel{flex:none}
   #roster{max-height:none}
   #shop>.mint{order:-1}
   #fuel button,#roster button{min-width:86px;font-size:13px}
-  #views{position:sticky;top:calc(95px + env(safe-area-inset-top));z-index:2;background:#f6f3ff;padding:5px 0 7px}
-  #views button{font-size:13px}
+  #views{display:none}
+  #dock.playing{display:grid;grid-template-columns:minmax(88px,2fr) repeat(5,minmax(44px,1fr));gap:2px;padding-inline:1px}
+  #dock.playing button{max-width:none;min-height:52px;border-radius:10px}
+  #dock.playing button.current{background:#eee6ff;color:#583783}
+  #dock.playing #quickCode{font-size:13px;line-height:1.3}
+  #dock.playing #quickCode svg{display:none}
+  #dock.playing #quickPay{display:block;font-size:11px}
+  #roster .skillJump{min-height:44px}
+  .stats .profitLine #boost{display:none}
+  .stats>div:first-child{flex:1}
+  .stats b{font-size:10px;white-space:nowrap}
+  .stats b span,#cash.large{font-size:clamp(11px,3.2vw,15px);letter-spacing:-.3px}
+  .stats>div>div{width:100%}
+  #quickPay{letter-spacing:-.3px}
+  #lab,#agents,#abilities,#shop,#fuel,#perks article{scroll-margin-top:6px}
   #project{font-size:15px}
   #lab .inside{padding:10px}
   #lab h2 svg{width:22px}

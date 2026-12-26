@@ -138,17 +138,32 @@ function updateBadges(){
   const fuel=g.agent&&(!$("train").disabled||sources.some(s=>
     availableSource(s)&&g[s.id]<4&&g.cash>=sourcePrice(s)));
   for(const [id,on] of Object.entries({shopTab:shop,agentsTab:agents,abilitiesTab:abilities,fuelTab:fuel,
-      shopLink:shop,deskLink:fuel,labLink:agents||abilities||(g.agent&&!$("acquire").disabled)})){
+      shopLink:shop,deskLink:fuel,labLink:agents,skillLink:abilities,projectLink:g.agent&&(!$("acquire").disabled||ticketsReady()>0)})){
     $(id).classList.toggle("available",on);
-    $(id).title=on?"\u6709\u53ef\u89e3\u9501\u6216\u5347\u7ea7\u7684\u9879\u76ee":"";
+    const title=on&&id==="projectLink"?($("acquire").disabled?"可交付工单":"项目可交付"):on?"\u6709\u53ef\u89e3\u9501\u6216\u5347\u7ea7\u7684\u9879\u76ee":"";
+    if($(id).title!==title)$(id).title=title;
   }
 }
-function openTab(tab){
-  currentTab=tab;
+const shortcuts={agents:"labLink",abilities:"skillLink",shop:"shopLink",fuel:"deskLink",project:"projectLink"};
+function markSection(name){
+  for(const [section,id] of Object.entries(shortcuts))$(id).classList.toggle("current",section===name);
+}
+function showProject(tools=false){
+  markSection("project");
+  if(tools)$("tools").open=true;
+  const dest=tools?$("tools"):$("lab");
+  dest.scrollIntoView({block:tools?"center":"start"});
+}
+function openTab(tab,focusId){
+  currentTab=g.agent?tab:"shop";
+  markSection(currentTab);
   draw();
-  if(matchMedia("(max-width:850px)").matches){
-    const dest=!g.agent?"shop":tab==="agents"?"lab":"views";
-    $(dest).scrollIntoView();
+  const focus=focusId&&$(focusId);
+  if(focus){
+    focus.closest("article").scrollIntoView({block:"center"});
+    focus.closest("article").animate?.([{background:"#ffea9f"},{background:"transparent"}],{duration:g.reduced?0:1100});
+  }else if(matchMedia("(max-width:850px)").matches){
+    $(currentTab).scrollIntoView({block:"start"});
   }
 }
 const agentSkills=[
@@ -171,7 +186,11 @@ function renderRanks(full){
       const row=document.createElement("article");
       if(i===0)row.id="firstRank";
       row.innerHTML='<div><h3></h3><small class="skillNote"></small><b></b><p></p><span class="shortfall"></span></div><button></button>';
-      row.querySelector("button").onclick=()=>{
+      const link=document.createElement("button");
+      link.className="skillJump";
+      link.onclick=()=>openTab("abilities","buy-"+specialties[i][0]);
+      row.querySelector("div").append(link);
+      row.lastElementChild.onclick=()=>{
         tick();
         if(!participating(i)){openTab("abilities");return;}
         if(upgrade(i,$("bulk").checked?10:1)){
@@ -183,22 +202,28 @@ function renderRanks(full){
       roster.append(row);
     }
   }
+  const prod=production(),supply=g.tokens+Math.min(capacity(),prod+g.free);
+  const base=crewStats(supply).work;
   [...roster.children].forEach((row,k)=>{
-    const i=g.tier-k,rank=countAt(i),b=row.querySelector("button");
+    const i=g.tier-k,rank=countAt(i),b=row.lastElementChild;
     const {n,cost}=quote(i,$("bulk").checked?10:1);
     const [icon,name]=projects[i];
-    row.querySelector("h3").textContent=icon+" "+toolNames[i]+" \u00b7 Lv."+rank;
-    const on=participating(i);
+    const on=participating(i),owned=g[specialties[i][0]];
+    const short=n&&prod<full.people+n;
+    const key=[rank,on,owned,n,g.tech,cost,g.world,g.idle,g.orders,g.route,full.pay,
+      short?prod:0,short?supply:0,short?base:0,short?full.people:0].join("/");
+    const disabled=on&&(!n||g.cash<cost);
+    if(b.disabled!==disabled)b.disabled=disabled;
+    if(row._key===key)return;
+    row._key=key;
     row.classList.toggle("standby",!on);
-    if(g[specialties[i][0]])row.querySelector("h3").textContent+=" \u00b7 "+specialties[i][1];
-    row.querySelector(".skillNote").textContent=(i?name+" \u6a21\u578b \u00b7 ":"")+(g[specialties[i][0]]?specialties[i][2]:agentSkills[i]);
-    row.querySelector("b").textContent="\u57fa\u7840 "+fmt(dps(i))+(n?" \u2192 "+fmt(dps(i,rank+n)):"")+" DPS";
-    row.querySelector("p").textContent=n?"\u6bcf\u79d2 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" \u5143 \u00b7 \u591a\u7528 "+n+" Token":"\u6bcf\u79d2\u6d88\u8017 "+rank+" Token";
+    row.querySelector("h3").textContent=icon+" "+toolNames[i]+" · Lv."+rank;
+    row.querySelector(".skillNote").textContent=(i?name+" 模型 · ":"")+agentSkills[i];
+    row.querySelector(".skillJump").textContent=specialties[i][1]+" · "+(!owned?(rank<4?"4级解锁":"去购买"):!on?"待机":i===5?"推理详情":i===6?"编译详情":i===4?"增产与跃迁":"自动生效")+" ›";
+    row.querySelector("b").textContent="基础 "+fmt(dps(i))+(n?" → "+fmt(dps(i,rank+n)):"")+" DPS";
+    row.querySelector("p").textContent=n?"每秒 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" 元 · 多用 "+n+" Token":"每秒消耗 "+rank+" Token";
     const warning=row.querySelector(".shortfall");
-    const supply=g.tokens+Math.min(capacity(),production()+g.free);
-    const delta=crewStats(supply,i,n).work-crewStats(supply).work;
-    warning.textContent=n&&production()<full.people+n?
-      "\u5f53\u524d\u5168\u961f +"+fmt(delta)+" DPS \u00b7 \u6ee1\u4f9b\u8fd8\u7f3a "+(full.people+n-production())+"/\u79d2":"";
+    warning.textContent=short?"当前全队 +"+fmt(crewStats(supply,i,n).work-base)+" DPS · 满供还缺 "+(full.people+n-prod)+"/秒":"";
     if(!on){
       row.querySelector("b").textContent="\u5f85\u673a \u00b7 \u7b49\u5f85\u8c03\u7528";
       row.querySelector("p").textContent="\u4fdd\u7559\u7b49\u7ea7\uff0c\u4e0d\u6d88\u8017 Token\u3002";
@@ -207,48 +232,47 @@ function renderRanks(full){
       b.textContent="\u53bb\u534f\u4f5c";
       return;
     }
-    b.disabled=!n||g.cash<cost;
+
     b.textContent=n?"\u5347 "+n+" \u7ea7":"\u5df2\u6ee1\u7ea7";
     if(n)b.innerHTML+="<small>"+fmt(cost)+" \u5143</small>";
   });
 }
 function showTeam(){
   const tab=g.agent?currentTab:"shop";
-  $("views").hidden=!g.agent;
+  $("dock").classList.toggle("playing",g.agent);
+  setFlag($("views"),"hidden",!g.agent);
   for(const id of ["shop","agents","abilities","fuel"]){
-    $(id).hidden=id!==tab;
+    setFlag($(id),"hidden",id!==tab);
     $(id+"Tab").classList.toggle("selected",id===tab);
   }
-  $("deskText").textContent=g.agent?"Token "+fmt(g.tokens+g.free):"\u5de5\u4f5c\u53f0";
-  $("speed").textContent="0";
-  $("boost").hidden=true;
-  $("stock").textContent=fmt(g.tokens+g.free)+" Token";
+  setText($("deskText"),g.agent?"Token":"\u5de5\u4f5c\u53f0");
+  if(!g.agent){setText($("speed"),"0");setFlag($("boost"),"hidden",true);}
+  setText($("stock"),fmt(g.tokens+g.free)+" Token");
   if(!g.agent)return;
   const full=crewStats(),prod=production(),stock=g.free+g.tokens;
   const active=crewStats(stock+prod);
   const short=full.people-prod;
-  $("speed").textContent=fmt(active.work);
+  setText($("speed"),fmt(active.work));
   const events=[];
   if(g.compiles)events.push("\u5df2\u7f16\u8bd1 "+g.compiles+" \u6b21");
   if(g.warps)events.push("\u8dc3\u8fc1 "+g.warps+"/5");
   if(specialized(9))events.push("94% \u9a8c\u6536");
-  $("boost").hidden=!events.length;
-  $("boost").textContent=events.join(" \u00b7 ");
-  $("runtime").textContent="\u4ea7 "+fmt(prod)+"/\u79d2 \u00b7 \u9700 "+fmt(full.people)+"/\u79d2";
+  setFlag($("boost"),"hidden",!events.length);
+  setText($("boost"),events.join(" \u00b7 "));
+  setText($("runtime"),"\u4ea7 "+fmt(prod)+"/\u79d2 \u00b7 \u9700 "+fmt(full.people)+"/\u79d2");
   $("supply").classList.toggle("short",short>0);
-  $("supplyLink").textContent=short>0?"\u8865\u5145\u4ea7\u80fd":"\u7ba1\u7406\u4ea7\u7ebf";
+  setText($("supplyLink"),short>0?"\u8865\u5145\u4ea7\u80fd":"\u7ba1\u7406\u4ea7\u7ebf");
   $("fuelTab").classList.toggle("warning",short>0);
   $("helper").classList.toggle("working",active.work>0);
-  $("bubble").textContent=!active.work?"\u7b49 Token":active.work<full.work?"\u4f9b\u7ed9\u4e0d\u8db3":"\u5de5\u4f5c\u4e2d\u266a";
-  $("capacity").textContent=abilityStatus()+"\u3002"+(short>0?"\u5e93\u5b58\u8017\u5c3d\u540e\u4f18\u5148\u4f9b\u7ed9\u9ad8\u9636\u5de5\u5177\u3002":
-    slots()<g.tier+1?"\u5728\u80fd\u529b\u9875\u63a5\u5165\u5f85\u673a\u5de5\u5177\u3002":"\u6bcf\u5347\u4e00\u7ea7\u591a\u7528 1 Token/\u79d2\u3002");
+  setText($("bubble"),!active.work?"\u7b49 Token":active.work<full.work?"\u4f9b\u7ed9\u4e0d\u8db3":"\u5de5\u4f5c\u4e2d\u266a");
+  setText($("capacity"),abilityStatus()+"\u3002"+(short>0?"\u5e93\u5b58\u8017\u5c3d\u540e\u4f18\u5148\u4f9b\u7ed9\u9ad8\u9636\u5de5\u5177\u3002":
+    slots()<g.tier+1?"\u5728\u80fd\u529b\u9875\u63a5\u5165\u5f85\u673a\u5de5\u5177\u3002":"\u6bcf\u5347\u4e00\u7ea7\u591a\u7528 1 Token/\u79d2\u3002"));
   if(tab==="fuel")renderSources();
-  $("balance").textContent=short>0?"\u6bcf\u79d2\u7f3a "+short+" Token \u00b7 \u8fd8\u80fd\u6ee1\u4f9b "+fmt(Math.floor(stock/short))+" \u79d2":"\u6bcf\u79d2\u7ed3\u4f59 "+fmt(-short)+" Token";
-  $("techLevel").textContent="\u6a21\u578b\u5fae\u8c03 \u00b7 Lv."+g.tech;
-  $("train").disabled=g.tech>=10||g.free<trainingPrice();
-  $("train").textContent=g.tech>=10?"\u5df2\u6ee1\u7ea7":"\u7814\u53d1";
-  if(g.tech<10)$("train").innerHTML+="<small>"+fmt(trainingPrice())+" Token</small>";
-  $("researchInfo").textContent="\u53ef\u7528\u4e8e\u7814\u53d1\u7684 Token "+fmt(g.free)+" / "+fmt(capacity())+" \u00b7 \u53e6\u6709 "+fmt(g.tokens)+" Token \u6765\u81ea\u8d2d\u4e70\uff0c\u4ec5\u4f9b Agent \u4f7f\u7528\u3002";
+  setText($("balance"),short>0?"\u6bcf\u79d2\u7f3a "+short+" Token \u00b7 \u8fd8\u80fd\u6ee1\u4f9b "+fmt(Math.floor(stock/short))+" \u79d2":"\u6bcf\u79d2\u7ed3\u4f59 "+fmt(-short)+" Token");
+  setText($("techLevel"),"\u6a21\u578b\u5fae\u8c03 \u00b7 Lv."+g.tech);
+  setFlag($("train"),"disabled",g.tech>=10||g.free<trainingPrice());
+  setButton($("train"),g.tech>=10?"已满级":"研发",g.tech<10?fmt(trainingPrice())+" Token":"");
+  setText($("researchInfo"),"\u53ef\u7528\u4e8e\u7814\u53d1\u7684 Token "+fmt(g.free)+" / "+fmt(capacity())+" \u00b7 \u53e6\u6709 "+fmt(g.tokens)+" Token \u6765\u81ea\u8d2d\u4e70\uff0c\u4ec5\u4f9b Agent \u4f7f\u7528\u3002");
   if(tab==="agents")renderRanks(full);
   if(tab==="abilities")renderAbilities();
 }

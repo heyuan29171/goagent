@@ -84,6 +84,9 @@ function renderSources(){
   sources.forEach((s,k)=>{
     const row=list.children[k],lv=g[s.id],rate=sourceRate(s);
     const open=availableSource(s),button=row.querySelector("button");
+    const key=[lv,rate,open,preview,g.cash>=sourcePrice(s)].join("/");
+    if(row._key===key){if(!open)preview=true;return;}
+    row._key=key;
     row.hidden=!open&&preview;
     if(!open)preview=true;
     row.querySelector("h3").textContent=s.name+(lv?" \u00b7 Lv."+lv:"");

@@ -60,9 +60,9 @@ function specialtyNote(i){
   if(i===1)return "已压缩 "+fmt(g.contextTokens)+" Token · 下关 +"+Math.floor(g.contextTokens/12000)+"%";
   if(i===2)return "\u9884\u8ba1\u8865\u53d1 "+fmt(120n*crewStats(g.free+g.tokens+production()).pay)+" \u5143";
   if(i===3)return "升级六折 · 当前测试覆盖可免 "+testedPercent()+"% 返工";
-  if(i===4)return "\u8c03\u62e8 +"+inventoryBoost(rawProduction())+" Token/\u79d2 \u00b7 \u5df2\u8dc3\u8fc1 "+g.warps+" \u6b21";
-  if(i===5)return "本关已推理 "+Math.floor(g.reasonSteps/10)+"/5 次";
-  if(i===6)return "\u5145\u80fd "+g.charge+"/50 \u79d2 \u00b7 \u672c\u5173\u5df2\u7f16\u8bd1 "+g.compiles+" \u6b21";
+  if(i===4)return !g.world?"星际项目开放跃迁 · 当前自动增产":g.tech<10?"微调满级后可跃迁":(g.idle?"自动跃迁":"手动跃迁")+" · "+g.warps+"/5";
+  if(i===5)return "点「发送继续」 · "+Math.floor(g.reasonSteps/10)+"/5 次"+(g.reasonSteps<50?" · 再点 "+(10-g.reasonSteps%10)+" 下":"");
+  if(i===6)return (g.idle?"满 50 秒自动连编":"每 25 秒可手动编译")+" · 已编译 "+g.compiles+" 次";
   if(i===7)return g.tech===10?"\u4e0b\u5173\u53ef\u590d\u7528\u6210\u679c":"\u4e0b\u6b21\u5fae\u8c03\u6d88\u8017 "+fmt(trainingPrice())+" Token";
   if(i===8)return "满额云任务多分担 "+delegatedSeconds()+" 秒";
   if(i===9)return "\u5ba1\u67e5\u8fdb\u5ea6\u95e8\u69db 94%";
@@ -92,8 +92,8 @@ function abilityStatus(){
   return (total===1?"\u5355\u72ec\u5de5\u4f5c":"\u534f\u4f5c\u4e2d \u00b7 "+total+" \u6b3e\u5de5\u5177")+" \u00b7 \u4e3b\u529b "+toolNames[g.tier];
 }
 function renderAbilities(){
-  $("abilityStatus").textContent=abilityStatus();
-  $("soloSwitch").hidden=!g.cli;
+  setText($("abilityStatus"),abilityStatus());
+  setFlag($("soloSwitch"),"hidden",!g.cli);
   $("solo").checked=g.solo;
   const list=$("perks");
   if(!list.childElementCount){
@@ -103,6 +103,12 @@ function renderAbilities(){
       const button=card.querySelector("button");
       button.id="buy-"+p.key;
       button.onclick=()=>{
+        if(g[p.key]){
+          if(p.slots||!participating(p.tool))return;
+          if(p.tool===4&&g.world&&g.tech<10)return openTab("fuel","train");
+          if(p.tool===5)return $("quickCode").click();
+          return showProject(true);
+        }
         tick();
         if(!buyAbility(p))return;
         notify(p.slots?p.name+" \u5df2\u63a5\u901a":toolNames[p.tool]+" \u00b7 "+p.name+" \u5df2\u89e3\u9501");
@@ -114,24 +120,29 @@ function renderAbilities(){
   const next=collaboration.find(p=>!g[p.key]);
   [...list.children].forEach((card,k)=>{
     const p=perks[k],i=p.tool,owned=g[p.key],btn=card.querySelector("button");
-    card.hidden=p.slots?!owned&&p!==next:i>g.tier;
+    setFlag(card,"hidden",p.slots?!owned&&p!==next:i>g.tier);
     if(card.hidden)return;
     const reason=prerequisite(p);
-    card.style.order=owned?100+k:p.slots?0:10-i;
-    card.querySelector("h3").textContent=p.slots?p.name:toolNames[i]+" \u00b7 "+p.name;
-    card.querySelector("p").textContent=p.text;
+    card.style.order=p.slots?k:20-i;
+    setText(card.querySelector("h3"),p.slots?p.name:toolNames[i]+" \u00b7 "+p.name);
+    setText(card.querySelector("p"),p.text);
     const note=card.querySelector("small");
-    if(owned)note.textContent=p.slots?"\u6c38\u4e45\u89e3\u9501":specialtyNote(i);
+    if(owned)setText(note,p.slots?"\u6c38\u4e45\u89e3\u9501":specialtyNote(i));
     else if(p.slots){
       const now=crewStats(),after=crewStats(Infinity,-1,0,p.slots);
-      note.textContent=reason||"\u6ee1\u4f9b +"+fmt(after.work-now.work)+" DPS \u00b7 \u6bcf\u79d2\u591a\u7528 "+(after.people-now.people)+" Token";
+      setText(note,reason||"\u6ee1\u4f9b +"+fmt(after.work-now.work)+" DPS \u00b7 \u6bcf\u79d2\u591a\u7528 "+(after.people-now.people)+" Token");
     }else{
-      note.textContent=reason||previewEffect(i);
+      setText(note,reason||previewEffect(i));
     }
-    btn.disabled=!affordable(p);
-    btn.classList.toggle("done",owned);
-    btn.textContent=owned?"\u2713 \u5df2\u8d2d":reason?"\u672a\u5f00\u653e":"\u8d2d\u4e70";
-    if(!owned)btn.innerHTML+="<small>"+fmt(p.cost)+" \u5143</small>";
+    let action="";
+    if(owned&&!p.slots&&participating(i)&&!ready()){
+      if(i===4&&g.world&&g.warps<5)action=g.tech<10?"去微调":"去跃迁";
+      if(i===5&&g.reasonSteps<50)action="发继续";
+      if(i===6)action="去编译";
+    }
+    setFlag(btn,"disabled",owned?!action:!affordable(p));
+    btn.classList.toggle("done",owned&&!action);
+    setButton(btn,owned?action||(!p.slots&&!participating(i)?"待机":"✓ 已购"):reason?"未开放":"购买",owned?"":fmt(p.cost)+" 元");
   });
 }
 function bindAbilities(){
