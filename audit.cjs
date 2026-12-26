@@ -1,0 +1,172 @@
+// Run with node audit.cjs. No saves, game files or prices are modified.
+'use strict';
+const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
+const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
+const code=[...read('index.html').matchAll(/<script src="([\w.-]+\.js)"/g)].map(m=>read(m[1])).join('\n');
+const el={append(){},scrollIntoView(){},classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},getBoundingClientRect(){return {}}};
+const dom={body:el,getElementById:id=>nodes[id]??={...el},createElement:()=>({})};
+const nodes={};
+let now=0;
+const noop=()=>{};
+const load=new Function('document','performance','matchMedia','setInterval','setTimeout','clearTimeout','localStorage',code+`
+draw=()=>{recent.length=0};
+let usage,compiling=false;
+const compile=compileBatch,earn=earnTokens;
+compileBatch=(...args)=>{
+  compiling=true;
+  try{return compile(...args)}finally{compiling=false}
+};
+earnTokens=amount=>{
+  const before=g.contextTokens;
+  const gain=earn(amount);
+  if(compiling&&amount){
+    usage.recycles++;
+    usage.recovered+=gain;
+    usage.compressed+=g.contextTokens-before;
+    usage.lost+=amount-gain-(g.contextTokens-before);
+  }
+  return gain;
+};
+return {sources,perks,manualAction,crewStats,production,ready,rankReady,fee,packSize,
+  affordable,buyAbility,canBuySource,buySource,upgrade,upgradeCost,participating,
+  minRank,canTune,tune,finished,stage,quote,tick,settleAway,trainModel,samples,studyTime,
+  reset(stats){usage=stats;g={...initial,reduced:true};lastManual=-Infinity;next=1000;recent.length=0;return g}}
+`);
+const sim=load(dom,{now:()=>now},()=>({matches:true}),noop,noop,noop,{getItem:()=>null,setItem:noop});
+function play(mode,omit='',record=false){
+  now=0;
+  const usage={keys:0,cache:0,recycles:0,recovered:0,compressed:0,lost:0};
+  const g=sim.reset(usage),events=[],buys={},stages=[],seen={},metrics={starved:0,work:0,presses:0,seconds:0,usage};
+  const mark=(key,amount=1)=>{buys[key]=(buys[key]||0)+amount};
+  function event(key){
+    if(record)events.push([now,key,String(g.cash),g.free,g.done,g.tokens,sim.crewStats().work]);
+  }
+  function press(id){
+    const bonus=g.bonus;
+    nodes[id].onclick({});
+    if(id==='code'){
+      metrics.presses++;
+      if(g.keys)usage.keys++;
+      if(g.cache&&g.bonus>bonus)usage.cache++;
+    }
+    else mark(id);
+    event(id);
+  }
+  function step(ms){
+    now+=ms;
+    sim.tick();
+    if(g.cash<0n||g.free<0||g.tokens<0||!Number.isSafeInteger(g.done))throw Error('invalid state');
+  }
+  // No starting wallet, free production or unearned ranks.
+  function earn(n){
+    while(g.cash<n){step(500);press('code')}
+  }
+  for(const [id,cost] of [['plugin',10],['plugin',30],['ai',90],['agent',240],['pack',10]]){
+    earn(cost);press(id);
+  }
+  while(g.cash<60n)step(1000);
+  function source(s){
+    if(!sim.buySource(s))throw Error(s.id);
+    mark(s.id);event(s.id);
+  }
+  if(omit!=='factory')source(sim.sources[0]);
+  const townEnd=()=>!g.world&&g.tier<9;
+  let stageStart=now,visits=0,firstRank=null,lastRank=null,lastPurchase=now;
+  const maxed=()=>g.level===3&&g.tech===10&&sim.sources.every(s=>g[s.id]===4)
+    &&sim.perks.every(p=>g[p.key])&&sim.crewStats().people===400;
+  const {town,space,taps}=mode;
+  while(!sim.finished()&&now<140000000){
+    const wait=g.world?space:town;
+    const work=g.worked;
+    // Click briefly at check-in; the remaining interval is hands-off.
+    for(let n=0;n<taps;n++){step(500);press('code')}
+    for(let s=taps/2;s<wait;s+=30)step(Math.min(30,wait-s)*1000);
+    metrics.work+=g.worked-work;
+    if(g.worked===work)metrics.starved+=wait;
+    visits++;
+    if(g.tier>=3&&!g.idle)press('idle');
+    const wallet=g.cash;
+    if(g.level<3&&omit!=='plugin3'&&g.cash>=90n)press('plugin');
+    for(const p of sim.perks)if(omit!==p.key&&sim.buyAbility(p)){mark(p.key);event('buy-'+p.key)}
+    for(const s of sim.sources){
+      if(omit===s.id)continue;
+      while(omit!==s.id+':'+(g[s.id]+1)&&sim.canBuySource(s))source(s);
+    }
+    if(sim.production()<sim.crewStats().people&&g.free+g.tokens<sim.crewStats().people&&g.cash>=sim.packSize())press('pack');
+    while(g.tech<mode.tech&&sim.tune()){mark('train');event('train')}
+    for(let i=g.tier;i>=0;i--){
+      if(!sim.participating(i))continue;
+      const cap=omit==='rank'+i?sim.minRank(i):40;
+      while(g['rank'+i]<cap){
+        if(sim.ready()&&sim.rankReady())break;
+        if(!sim.upgrade(i,1))break;
+        if(i===g.tier){
+          firstRank??=(now-stageStart)/1000;
+          lastRank=(now-stageStart)/1000;
+        }
+        mark('rank'+i);event('rank'+i);
+      }
+    }
+    if(g.cash<wallet)lastPurchase=now;
+    if(!metrics.maxedAt&&maxed()){
+      metrics.maxedAt=now/1000;
+      metrics.maxedWorld=g.world;
+    }
+    if(sim.ready()&&sim.rankReady()&&(!townEnd()||g.cash>=sim.fee(g.tier))){
+      const prior=sim.stage();
+      stages.push({stage:prior,duration:(now-stageStart)/1000,firstRank,lastRank,rank:g['rank'+g.tier],visits,tail:(now-lastPurchase)/1000});
+      press('acquire');
+      assert(sim.finished()||sim.stage()===prior+1);
+      stageStart=lastPurchase=now;visits=0;firstRank=lastRank=null;
+      if(!g.world){
+        let wallet=g.cash,rank=1;
+        while(rank<40&&wallet>=sim.upgradeCost(g.tier,rank))wallet-=sim.upgradeCost(g.tier,rank++);
+        seen[g.tier]=rank;
+      }
+    }
+  }
+  metrics.seconds=sim.finished()?now/1000:null;
+  return {metrics,buys,stages,seen,events,stopped:sim.stage()};
+}
+const profiles=[
+  {name:'idle',town:15,space:60,taps:0,tech:10},
+  {name:'hands',town:10,space:30,taps:6,tech:10},
+  {name:'awayFromKeyboard',town:60,space:300,taps:0,tech:10}
+];
+if(process.argv.includes('--trace')){
+  console.log(JSON.stringify(play(profiles[0],'',true)));
+}else if(process.argv.includes('--sweep')){
+  for(const town of [8,12,15,20,30]){
+    const profile={town,space:60,tech:10,taps:6};
+    const base=play(profile);
+    const deltas={};
+    for(const id of ['plugin3','keys','cache','recycle','solar','orbit','rank5']){
+      const test=play(profile,id);
+      assert(test.metrics.seconds);
+      deltas[id]=test.metrics.seconds-base.metrics.seconds;
+    }
+    console.log(town,JSON.stringify(base.metrics.usage),JSON.stringify(deltas));
+  }
+}else{
+  for(const mode of profiles){
+    const base=play(mode);
+    assert.equal(base.stages.length,22);
+    assert(base.metrics.maxedAt>0);
+    console.log('AFTER_MAX',mode.name,base.metrics.seconds-base.metrics.maxedAt);
+    console.log('BASE',mode.name,JSON.stringify(base.metrics),JSON.stringify(base.seen),JSON.stringify(base.buys));
+    console.log('TOWN',mode.name,base.stages.slice(0,10).map(s=>[s.duration,s.firstRank,s.lastRank].join('/')).join(' '));
+    console.log('SPACE',mode.name,base.stages.slice(10).map(s=>s.duration).join(' '));
+    console.log('NO_CASH_PURCHASE_AT_END',mode.name,base.stages.slice(10).map(s=>s.tail).join(' '));
+    if(process.argv.includes('--baseline'))continue;
+    const delta=(key,tech=10)=>{
+      const r=play({...mode,tech},key);
+      return r.metrics.seconds===null?'timeout@'+r.stopped:r.metrics.seconds-base.metrics.seconds;
+    };
+    const keys=['plugin3',...sim.sources.map(s=>s.id),...sim.perks.map(p=>p.key),...Array.from({length:10},(_,i)=>'rank'+i)];
+    for(const key of keys)console.log('SKIP',mode.name,key,delta(key));
+    if(mode.name==='idle'){
+      for(const s of sim.sources)console.log('CAP',s.id,[2,3,4].map(k=>delta(s.id+':'+k)).join(' '));
+      console.log('TECH',Array.from({length:10},(_,i)=>delta('',i)).join(' '));
+    }
+  }
+}
