@@ -20,8 +20,9 @@ const specialties=[
   ["route","\u6a21\u578b\u8def\u7531","\u6258\u7ba1\u6536\u5165\u52a0\u6210\u4ece 25% \u5347\u5230 45%\u3002\u6bcf\u6b3e\u5728\u5c97\u7684\u4f4e\u9636\u5de5\u5177\u8fbe\u5230 10 \u7ea7\uff0c\u5c31\u80fd\u5206\u62c5\u6ee1\u989d\u4e91\u4efb\u52a1 1 \u79d2\uff0c\u6700\u591a 6 \u79d2\u3002"],
   ["review","\u4ee3\u7801\u5ba1\u67e5","\u8fdb\u5ea6\u8fbe\u5230 94% \u65f6\u81ea\u52a8\u5b8c\u6210\u9a8c\u6536\uff0c\u53d1\u5e03\u8fd8\u5f97\u4f60\u6765\u70b9\u3002"]
 ];
+const specialtyRank=i=>4+Math.floor(i/2);
 const perks=[...collaboration,...specialties.map(([key,name,text],i)=>({
-  key,tier:i,name,text,cost:1080n*BigInt(power(i)),tool:i
+  key,tier:i,name,text,cost:BigInt(1080+450*i)*BigInt(power(i)),tool:i
 }))];
 const specialized=i=>participating(i)&&g[specialties[i][0]];
 const reviewGoal=goal=>Math.ceil(goal/100*94);
@@ -74,7 +75,7 @@ function slots(){
 const participating=i=>g.agent&&i<=g.tier&&i>g.tier-slots();
 function prerequisite(p){
   if(!g.agent||g.tier<p.tier)return "\u5148\u89e3\u9501 "+toolNames[p.tier];
-  if(p.tool!==undefined)return countAt(p.tool)<4?"\u9700\u8981 Lv.4":"";
+  if(p.tool!==undefined)return countAt(p.tool)<specialtyRank(p.tool)?"\u9700\u8981 Lv."+specialtyRank(p.tool):"";
   const prev=collaboration[collaboration.indexOf(p)-1];
   return prev&&!g[prev.key]?"\u5148\u4e70"+prev.name:"";
 }

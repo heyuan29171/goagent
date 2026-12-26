@@ -26,7 +26,7 @@ const sim=vm.runInContext(`(()=>{${code}
     $("burst").hidden=g.tier<6;
     showProfit(performance.now());
   };
-  return {deliverTickets,cloudQuote,sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources,
+  return {deliverTickets,cloudQuote,sources,buySource,production,availableSource,sourceGate,sourcePrice,sourceRate,migrateSources,tune,batchQuote,packSize,
   upgrade,minRank,crewStats,dps,perks,buyAbility,participating,workTick,ready,upgradeCost,target,reviewGoal,
   trainingPrice,worlds,finished,scale,settleAway,output,advance,trainModel,modelLevel,samples,validModel,
   resetClock:t=>{lastManual=-Infinity;next=t;currentTab="fuel"},
@@ -35,7 +35,7 @@ const sim=vm.runInContext(`(()=>{${code}
 }})()`,context);
 const {tick,draw,fee,net,state,sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources}=sim;
 function improveSupply(g){
-  const options=sources.filter(s=>!s.event&&availableSource(s)&&sourceRate(s)&&g[s.id]<4);
+  const options=sources.filter(s=>!s.event&&availableSource(s)&&!sim.sourceGate(s)&&sourceRate(s)&&g[s.id]<4);
   options.sort((a,b)=>sourcePrice(a)/sourceRate(a)-sourcePrice(b)/sourceRate(b));
   if(options.length)buySource(options[0]);
 }
@@ -66,7 +66,7 @@ const starts={};
 const variants=process.argv.includes('--compare')?Array.from({length:10},(_,i)=>'omit'+i):[];
 const cycles=process.argv.includes('--cycles');
 const routes=cycles?['managed','cycle1','cycle2','cycle3','cycle4','cycle5','cycle6']:
-  ['passive','partial','cheap','managed','active',...variants,...variants.map(v=>'active'+v)];
+  ['passive','partial','cheap','managed','active','collector',...variants,...variants.map(v=>'active'+v)];
 function studyWhenReady(g){
   if(!g.epoch)return;
   sim.trainModel(g.training||[3,1,2][sim.modelLevel(g)%3]);
@@ -83,6 +83,7 @@ for(const route of routes){
   sim.resetClock(1000);
   draw();
   let elapsed=0;
+  const openingRanks=[];
   for(let t=1;t<=60000&&!g.launched;t++){
     now+=1000;
     tick();
@@ -94,12 +95,26 @@ for(const route of routes){
       if(g.tier>=6&&!nodes.burst.disabled&&!nodes.burst.hidden)nodes.burst.onclick();
     }
     assert(g.cash>=0 && g.tokens===0);
+    if(elapsed===1){
+      let wallet=g.cash,rank=1;
+      while(rank<40&&wallet>=sim.upgradeCost(g.tier,rank)){
+        wallet-=sim.upgradeCost(g.tier,rank++);
+      }
+      openingRanks.push(rank);
+      if(route==='managed'||route==='collector')assert(rank<minRank(g.tier));
+    }
     for(const p of perks){
       if(route.endsWith('omit'+p.tool))continue;
       if(route==='passive'&&!p.slots)continue;
       if(route==='partial'&&!p.slots&&p.tool%2)continue;
       if(route==='cheap'&&!p.slots&&p.tool>=5)continue;
       if(buyAbility(p))assert(!buyAbility(p));
+    }
+    if(route==='collector'&&elapsed%5===0){
+      for(const s of sources)while(buySource(s)){}
+      if(!sim.ready()||(!g.tier&&g.rank0<8)){
+        for(let i=g.tier;i>=0;i--)while(upgrade(i,1)){}
+      }
     }
     if(production()<=crewStats().people)improveSupply(g);
     else if(g['rank'+g.tier]<minRank(g.tier))upgrade(g.tier,1);
@@ -112,6 +127,7 @@ for(const route of routes){
     }
   }
   assert(g.launched && times.length===10);
+  if(route==='managed'||route==='collector')console.log(route,'opening ranks',openingRanks.join(','));
   starts[route]={...g,elapsed:now/1000+66};
   if(route==='managed'||active||route.includes('omit')){
     for(const p of perks)assert.equal(g[p.key],!route.endsWith('omit'+p.tool),route+' '+p.key);
@@ -144,13 +160,11 @@ for(const route of cycles?routes:[...routes,'bulk','noCloud','unlimited','ticket
     if(route==="tickets"&&t%60===0)sim.deliverTickets();
     if(t%60===0){
       improveSupply(g);
-      if(route==='bulk'){
+      if(route==='bulk'||route==='collector'){
         for(const source of sources)while(buySource(source)){}
         for(let k=9;k>=0;k--)while(upgrade(k,10)){}
       }
-      if(g.tech<10&&g.free>=sim.trainingPrice()){
-        g.free-=sim.trainingPrice();g.tech++;
-      }
+      sim.tune();
       const candidates=[9,8,7,6,5,4,3,2,1]
         .filter(i=>participating(i)&&g['rank'+i]<40);
       candidates.sort((a,b)=>Number(sim.upgradeCost(a))/dps(a,1)-Number(sim.upgradeCost(b))/dps(b,1));
@@ -179,7 +193,7 @@ for(const route of cycles?routes:[...routes,'bulk','noCloud','unlimited','ticket
     console.log('difference',route,delta);
     assert(delta>=900&&delta<=5400,route+' outside specialty bounds: '+delta);
   }
-  if(route==='managed'||route==='bulk'){
+  if(route==='managed'||route==='bulk'||route==='collector'){
     assert(Math.abs(totals[route]-36000)<1200);
   }
 }
@@ -198,6 +212,54 @@ for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   }
 }
 console.log('40 offline comparisons passed');
+// A large wallet must not skip the entire production chain on unlock.
+for(const s of sources){
+  const g=Object.assign(state(),{cash:10n**28n,tier:Math.min(s.at,9),world:Math.max(0,s.at-9)});
+  g['rank'+g.tier]=1;
+  g[s.id]=0;
+  let last=0;
+  for(let lv=0;lv<4;lv++){
+    if(lv>=2||lv&&s.at)assert(!buySource(s),s.id+' skipped prerequisite');
+    g['rank'+g.tier]=(s.at?[1,4,8,15]:[1,1,4,7])[lv];
+    if(s.at>9)g.world=2+lv;
+    const price=sourcePrice(s),before=g.cash;
+    assert(Number.isSafeInteger(price)&&price>last,s.id);
+    assert(buySource(s));
+    assert.equal(before-g.cash,BigInt(price));
+    last=price;
+  }
+  assert(!buySource(s));
+}
+for(const ticks of [59,60,61,121,720]){
+  const seed={...state(),tier:4,rank4:9,rank3:20,rank1:12,gateway:true,
+    factory:4,farm:4,free:5000,epoch:1,training:1};
+  const run=Object.assign(state(),seed),full=crewStats();
+  for(let i=0;i<ticks;i++)sim.workTick(-Infinity,full);
+  const slept=Object.assign(state(),seed);
+  sim.settleAway(ticks*2000);
+  for(const k of ['cash','free','done','worked','studied','cycle'])assert.equal(slept[k],run[k],k+' after '+ticks);
+}
+{
+  const g=Object.assign(state(),{cash:10n**28n,free:10000,tier:7,rank7:1});
+  const solar=sources.find(s=>s.id==='solar');
+  assert(!sim.tune());
+  for(const rank of [1,4,8,15]){
+    g.rank7=rank;
+    assert(buySource(solar));
+    assert(!buySource(solar));
+  }
+  g.world=1;g.tier=9;g.rank9=20;g.gateway=true;
+  assert(sim.tune()&&sim.tune()&&!sim.tune());
+  assert.equal(sim.batchQuote(36).cost,0);
+  g.free=100000;
+  assert.equal(sim.batchQuote(36).cost,1200);
+  assert.equal(crewStats().support,5);
+  g.solo=true;
+  assert.equal(sim.batchQuote(20).cost,0);
+  assert.equal(crewStats().bonus,0n);
+  g.factory=g.solar=0;
+  assert.equal(sim.packSize(),200);
+}
 for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
   const seed={...state(),tier:9,world:12,rank9:40,rank6:4,rank4:5,
     gateway:true,tech:10,idle:true,split:true,inventory:true,review:true,
@@ -253,6 +315,8 @@ for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
     reason:true,extract:true,trace:true,review:true,split:true,inventory:true,
     factory:4,charge:50,idle:true});
   const goal=sim.target(g.tier);
+  // Isolate manual bonuses from any timer armed by source purchases above.
+  sim.resetClock(Infinity);
   for(let i=0;i<10;i++)g['rank'+i]=4;
   for(let n=0;n<90;n++){now+=50;nodes.code.onclick({});}
   assert.equal(g.free,450);

@@ -121,8 +121,12 @@ const snippets=[
   'coffee = <em>"latte"</em>',
   'print(<em>"Time for"</em>, coffee)'
 ];
+function packSize(){
+  return g.agent?10*Math.max(1,crewStats().people-production()):10;
+}
 function price(id){
-  return {ai:90,agent:240,plugin:costs[g.level],pack:10}[id];
+  if(id==="pack")return packSize();
+  return {ai:90,agent:240,plugin:costs[g.level]}[id];
 }
 function unlocked(id){
   return {ai:!g.ai,agent:g.ai&&!g.agent,plugin:g.level<3,pack:g.agent}[id];
@@ -212,8 +216,9 @@ function draw(){
   card("agent","\u89e3\u9501",g.agent);
   setFlag($("supply"),"hidden",!g.agent);
   setFlag($("helper"),"hidden",!g.agent);
-  setText($("pack"),"\u4e70\u4e00\u5305 \u00b7 10 \u5143");
-  setFlag($("pack"),"disabled",g.cash<10);
+  const size=packSize();
+  setButton($("pack"),"买 "+fmt(size)+" Token",fmt(size)+" 元");
+  setFlag($("pack"),"disabled",g.cash<size);
   setFlag($("aiMeter"),"hidden",!g.ai);
   setText($("aiMeter"),"AI \u8865\u5168 "+"\u25cf".repeat(g.progress)+"\u25cb".repeat(3-g.progress));
   if(sceneVisible)drawSource();
@@ -233,8 +238,10 @@ function draw(){
 let next=0;
 function pack(){
   if(!g.tokens&&!production()&&!g.free)next=performance.now()+1000;
-  g.cash-=10n;
-  g.tokens+=10;
+  const amount=packSize();
+  g.cash-=BigInt(amount);
+  g.tokens+=amount;
+  return amount;
 }
 function tick(){
   if(away)return;
@@ -268,7 +275,8 @@ function manualAction(e){
   if(delegating())g.continues++;
   const extra=g.ai && (g.progress=(g.progress+1)%3)===0;
   if(extra)g.bonus++;
-  const gained=earnTokens(g.keys+(extra?5*g.cache+(specialized(1)?15:0):0));
+  const eventTokens=g.keys+(extra?5*g.cache:0);
+  const gained=earnTokens((eventTokens?eventTokens*promptScale():0)+(extra&&specialized(1)?15:0));
   if(delegating())reasoningStep();
   if(gained)float("+"+gained+" T",28,42);
   if(extra&&!g.idle)advance(power(g.tier)*(g.tier>=3?2:1));
@@ -285,7 +293,8 @@ for(const id of ["plugin","ai","agent","pack"]){
   $(id).onclick=()=>{
     tick();
     if(!unlocked(id)||g.cash<price(id))return;
-    if(id==="pack")pack();
+    let purchased;
+    if(id==="pack")purchased=pack();
     else{
       g.cash-=BigInt(price(id));
       if(id==="plugin")g.level++;
@@ -295,7 +304,7 @@ for(const id of ["plugin","ai","agent","pack"]){
         currentTab="fuel";
       }else g.ai=true;
     }
-    notify({plugin:"\u70b9\u51fb\u6536\u5165\u63d0\u9ad8\u4e86",ai:"AI \u8865\u5168\u5df2\u5f00\u542f",agent:"\u57fa\u7840 Agent \u5df2\u89e3\u9501\uff0c\u5148\u7ed9\u5b83\u4f9b\u5e94 Token",pack:"+10 Token \u00b7 \u221210 \u5143"}[id]);
+    notify({plugin:"\u70b9\u51fb\u6536\u5165\u63d0\u9ad8\u4e86",ai:"AI \u8865\u5168\u5df2\u5f00\u542f",agent:"\u57fa\u7840 Agent \u5df2\u89e3\u9501\uff0c\u5148\u7ed9\u5b83\u4f9b\u5e94 Token",pack:"+"+fmt(purchased||0)+" Token · −"+fmt(purchased||0)+" 元"}[id]);
     draw();
     if(id==="agent")openTab("fuel");
   };

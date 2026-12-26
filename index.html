@@ -46,7 +46,15 @@
 <button id="supplyLink">升级产线</button>
 </div>
 <div id="message" role="status"></div>
-<div id="chat"><div><b>小屋群聊</b><span id="topic"></span><button id="history">上一条</button></div><p id="dialogue"></p></div>
+<div id="chat">
+<div><b>小屋群聊</b><span id="topic"></span><span id="chatPosition"></span></div>
+<div class="chatNav">
+<button id="history">上一条</button>
+<button id="chatNext">下一条</button>
+<button id="chatLatest">回到最新</button>
+</div>
+<p id="dialogue" aria-live="polite" aria-atomic="true"></p>
+</div>
 </section>
 <aside>
 <div id="lab" hidden>
@@ -84,14 +92,17 @@
 <div class="panel mint" id="agents" hidden>
 <h2>升级 Agent <label><input id="bulk" type="checkbox">最多升 10 级</label></h2>
 <p class="guide" id="capacity"></p>
+<p class="guide" id="assist" hidden></p>
 <div id="roster"></div>
 </div>
 <div id="fuel" class="panel mint" hidden>
 <h2>Token 来源 <em id="factoryLevel"></em></h2>
 <p class="guide" id="balance"></p>
+<p class="guide" id="localBatch" hidden></p>
 <div id="sources"></div>
-<article><div><h3>手动补货</h3><p>按量计费。一次买 10 Token，不自动续费。</p></div><button id="pack"></button></article>
+<article><div><h3>手动补货</h3><p>按缺口补 10 秒用量，最少 10 Token。每个 1 元，仅供助手工作。</p></div><button id="pack"></button></article>
 <article><div><h3 id="techLevel"></h3><p>LoRA 微调 · 只用赚到的 Token。基础收入翻倍，DPS 增加初始值的 20%。</p></div><button id="train"></button></article>
+<p id="tuneHint" class="guide"></p>
 <p id="researchInfo" class="guide"></p>
 </div>
 <div id="shop">

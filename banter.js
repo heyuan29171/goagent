@@ -30,21 +30,26 @@ const banter=[
   ["\u6700\u540e\u4e00\u6b21\u90e8\u7f72","\u6211","\u6211\u4eec\u628a AI \u90e8\u7f72\u5230\u6574\u4e2a\u5b87\u5b99\u4e86\u3002\u8fd8\u6709\u4ec0\u4e48\u9700\u8981\u6211\uff1f","\u52a9\u624b","\u6211\u5199\u4e86\u4e09\u4ebf\u884c\u4ee3\u7801\uff0c\u4e00\u76f4\u60f3\u95ee\u4f60\uff0c\u597d\u73a9\u5417\uff1f"],
   ["\u4e0b\u73ed","\u6211","\u597d\u73a9\u3002\u660e\u5929\u8fd8\u5199\u5417\uff1f","\u52a9\u624b","\u660e\u5929\u518d\u8bf4\u3002\u6211\u66ff\u4f60\u628a\u95f9\u949f\u5173\u4e86\u3002"]
 ];
-let reading=null,lastMessage=-1;
+let reading=-1,lastMessage=-1;
 function showChat(){
-  const latest=finished()?27:g.tier?5+stage():g.factory?5:g.worked?4:g.agent?3:g.ai?2:g.clicks?1:0;
-  if(latest!==lastMessage){reading=null;lastMessage=latest;}
-  const index=reading??latest;
-  const [topic,...dialogue]=banter[index];
+  const latest=finished()?banter.length-1:g.tier?5+stage():g.factory?5:g.worked?4:g.agent?3:g.ai?2:g.clicks?1:0;
+  if(latest===lastMessage)return;
+  lastMessage=latest;
+  readChat(latest);
+}
+function readChat(index){
+  reading=Math.max(0,Math.min(index,lastMessage));
+  const [topic,...dialogue]=banter[reading];
   setText($("topic"),topic);
   setText($("dialogue"),dialogue.reduce((s,x,i)=>s+(i%2?"\u3000"+x+"\n":x),"").trim());
-  setFlag($("history"),"disabled",!latest);
-  setText($("history"),index===0?"\u56de\u5230\u6700\u65b0":"\u4e0a\u4e00\u6761");
+  setText($("chatPosition"),(reading+1)+" / "+(lastMessage+1));
+  setFlag($("history"),"disabled",reading===0);
+  setFlag($("chatNext"),"disabled",reading===lastMessage);
+  setFlag($("chatLatest"),"disabled",reading===lastMessage);
+  setText($("chatLatest"),reading===lastMessage?"\u5df2\u662f\u6700\u65b0":"\u56de\u5230\u6700\u65b0");
 }
 function bindChat(){
-  $("history").onclick=()=>{
-    const current=reading??lastMessage;
-    reading=current===0?null:current-1;
-    showChat();
-  };
+  $("history").onclick=()=>readChat(reading-1);
+  $("chatNext").onclick=()=>readChat(reading+1);
+  $("chatLatest").onclick=()=>readChat(lastMessage);
 }

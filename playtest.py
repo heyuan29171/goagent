@@ -49,6 +49,21 @@ with sync_playwright() as w:
  assert p.inner_text("#topic")=="Vibe Coding"
  click("history")
  assert p.is_visible("#dialogue")
+ assert p.is_disabled("#history") and p.inner_text("#chatPosition")=="1 / 2"
+ click("chatNext")
+ assert p.inner_text("#topic")=="Vibe Coding" and p.is_disabled("#chatNext")
+ click("history")
+ click("chatLatest")
+ assert p.is_disabled("#chatLatest") and p.inner_text("#chatPosition")=="2 / 2"
+ click("history")
+ p.evaluate("g.ai=true;draw()")
+ assert p.inner_text("#chatPosition")=="3 / 3" and p.is_disabled("#chatNext")
+ click("history",2)
+ click("chatNext")
+ assert p.inner_text("#chatPosition")=="2 / 3"
+ click("chatLatest")
+ assert p.inner_text("#chatPosition")=="3 / 3"
+ p.evaluate("g.ai=false;draw()")
  click("viewCode");click("runCode")
  assert p.inner_text("#consoleOut")=="Hello, world!"
  click("exitViewer")
@@ -94,10 +109,14 @@ with sync_playwright() as w:
  assert p.is_disabled("#acquire")
  assert p.evaluate("g.cash>=fee(0)&&g.rank0===1")
  click("fuelTab");click("factory",3)
+ assert p.evaluate("g.factory===2&&!buySource(sources[0])")
+ assert p.is_disabled("#train")
  click("agentsTab")
  for _ in range(7):
   p.clock.fast_forward(120000)
   p.locator("#roster article>button").first.evaluate("b=>b.click()")
+  if p.evaluate("g.rank0") in (4,7):
+   click("fuelTab");click("factory");click("agentsTab")
  assert p.evaluate("g.rank0===8&&production()===40")
  click("acquire")
  assert p.evaluate("g.rank1===1&&crewStats().work===10&&crewStats().people===1")
@@ -178,9 +197,19 @@ with sync_playwright() as w:
   click("fuelTab")
   if i==1: click("server",4)
   if i==2: click("farm",4)
+  if i in (1,2):assert p.evaluate("g[g.tier===1?'server':'farm']===1")
   if i==6: click("recycle")
   click("agentsTab")
   p.evaluate("()=>{while(g['rank'+g.tier]<minRank(g.tier)){if(!upgrade(g.tier,1))throw Error('upgrade')}draw()}")
+  if i in (1,2):
+   click("fuelTab")
+   source="server" if i==1 else "farm"
+   for _ in range(3):
+    if p.is_disabled("#"+source):
+     p.evaluate("()=>{settleAway(600000);draw()}")
+    click(source)
+   assert p.evaluate("g[g.tier===1?'server':'farm']===4")
+   click("agentsTab")
   assert p.is_enabled("#acquire")
   if i==6:
    p.screenshot(path=out/"lab.png",full_page=True)

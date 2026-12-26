@@ -225,7 +225,12 @@ aside>.panel{flex:none}
 #chat{margin-top:16px;padding:7px 15px 13px;background:#fffefa;border:var(--edge);border-radius:18px;box-shadow:var(--shade)}
 #chat>div{display:flex;align-items:center;gap:9px}
 #topic{color:#5e4888;background:#eee6ff;padding:4px 8px;font-size:12px;border-radius:9px;font-weight:bold}
-#history{margin-left:auto;color:#654e91;background:transparent;border:0;box-shadow:none;font-size:13px;padding:0 4px}
+#chatPosition{margin-left:auto;white-space:nowrap;font-size:12px;color:#655b78;font-variant-numeric:tabular-nums}
+#chat .chatNav{margin-top:6px;gap:6px;margin-bottom:8px}
+#chat .chatNav button{flex:1;min-width:0;padding:0 2px;color:#59447d;background:#f1ebff;border:0;box-shadow:none;font-size:13px;white-space:nowrap}
+#chat .chatNav button:disabled{color:#7b7586;background:#f4f2f6;opacity:1}
+#chat #chatLatest:enabled{background:#acf2d9;color:#295448}
+#chat>div:first-child{min-height:36px}
 #dialogue{white-space:pre-line;font-size:14px;color:#453d5a;margin:0;line-height:1.7}
 @media(max-width:850px){
   main:has(#chat){display:flex;flex-direction:column}

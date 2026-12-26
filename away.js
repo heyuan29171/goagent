@@ -8,7 +8,7 @@ function settleAway(ms){
   g.awayPart=elapsed%2000;
   const full=crewStats(),prod=production(),before=g.worked;
   function credit(run,n){
-    if(g.world&&!ready())g.cycle+=n;
+    if(g.tier&&!ready())g.cycle+=n;
     if(g.tier>=6&&!ready()&&g.charge<compileLimit()){
       const goal=specialized(9)?reviewGoal(target(g.tier)):target(g.tier);
       const working=Math.max(0,Math.ceil((goal-g.done)/run.work));
@@ -24,8 +24,11 @@ function settleAway(ms){
     if(!prod&&!g.tokens&&!g.free)break;
     // Batch only until the tick before a queue or inventory event.
     let batch=left;
-    if(g.world&&!ready()){
+    if(g.tier&&!ready()){
       batch=Math.min(batch,59-g.cycle%60);
+      if(!g.world)batch=Math.min(batch,Math.ceil((target(g.tier)-g.done)/full.work)-1);
+    }
+    if(g.world&&!ready()){
       // Stop before any milestone that might finish the project early.
       const goal=target(9);
       const nextPct=[20,40,50,60,80,94,100].find(p=>goal/100*p>g.done);

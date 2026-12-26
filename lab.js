@@ -144,7 +144,7 @@ function updateLab(){
     "\u6bcf\u79d2\u8fd8\u5dee "+shortage+" Token\u3002\u5347\u7ea7\u4ea7\u7ebf\uff0c\u6216\u5148\u624b\u52a8\u4e70\u4e00\u5305\u3002":
     !rankReady()?toolNames[i]+" \u8fd8\u5dee "+(minRank(i)-countAt(i))+" \u7ea7\u3002\u6512\u591f "+fmt(upgradeCost(i))+" \u5143\u5c31\u80fd\u518d\u5347\u4e00\u7ea7\u3002":
     finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(BigInt(fee(i))-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
-    g.world?(g.tech<10?"在 Token 来源里微调到 10 级，开启跃迁和星际工单。":"每推进 5% 解锁一张工单，每单花 2 万 Token 推进 0.25%，可攒着一起交。"):
+    g.world?(g.tech<10?(g.tech<trainingLimit()?"在 Token 来源里微调，每个星际项目开放两级。":"本关微调已完成。下一关再开放两级，满级后开启跃迁和工单。"):"每推进 5% 解锁一张工单，每单花 2 万 Token 推进 0.25%，可攒着一起交。"):
     "升级 Agent 或在专精卡查看触发方式。");
 }
 function compileBatch(live,count,time){

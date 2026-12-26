@@ -21,7 +21,9 @@ const scale=()=>Math.round(1.5**g.world*2**g.tech);
 const output=i=>BigInt(Math.round(9*1.5**g.world)*2**g.tech)*BigInt(power(i))*(i===0&&g.orders?4n:1n);
 const countAt=i=>g["rank"+i];
 function upgradeCost(i,rank=countAt(i)){
-  const base=BigInt(Math.ceil((15-i)*1.55**(rank-1)))*BigInt(net[i]);
+  // Price in seconds of this model's base output. Never chase the wallet.
+  const growth=i?(16+6*i)*rank**1.42:0;
+  const base=BigInt(Math.ceil(Math.max(growth,(15-i)*1.55**(rank-1))))*BigInt(net[i]);
   return rank>=4&&specialized(3)?(base*60n+99n)/100n:base;
 }
 function quote(i,limit=1){
@@ -44,6 +46,14 @@ function upgrade(i,limit){
   return true;
 }
 const trainingPrice=()=>(specialized(7)?30:60)*2**g.tech;
+const trainingLimit=()=>Math.min(10,2*g.world);
+const canTune=()=>g.tech<trainingLimit()&&g.free>=trainingPrice();
+function tune(){
+  if(!canTune())return false;
+  g.free-=trainingPrice();
+  g.tech++;
+  return true;
+}
 // One Chinese unit per four digits. Round only for display.
 const units=["","\u4e07","\u4ebf","\u4e07\u4ebf","\u4eac","\u5793","\u79ed","\u7a70","\u6c9f","\u6da7","\u6b63","\u8f7d"];
 function fmt(value){
@@ -59,15 +69,19 @@ const wallet=()=>fmt(g.cash);
 // the DPS shown on each upgrade card additive and independent of other ranks.
 const dps=(i,rank=countAt(i))=>Math.floor(rank*power(i)*(5+g.tech)*(20+4*g.epoch+3*g.inference)/100);
 function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
-  let people=0,pay=0n,work=0;
+  let people=0,pay=0n,work=0,support=0;
   for(let i=g.tier;g.agent&&i>=0&&i>g.tier-width&&people<limit;i--){
     const n=Math.min(countAt(i)+(i===preview?extra:0),limit-people);
     people+=n;
+    if(i<g.tier)support+=Math.max(0,n-10);
     pay+=BigInt(n)*output(i);
     work+=dps(i,n);
   }
+  // Support is paid at the lead's town rate. Do not compound it with space multipliers.
+  const bonus=BigInt(Math.min(120,support))*BigInt(9*power(g.tier))/24n;
+  pay+=bonus;
   if(g.distill)pay+=pay*BigInt(g.distill)/4n;
-  return {people,work,
+  return {people,work,support,bonus,
     pay:pay+(g.idle?pay*BigInt(routePercent())/100n:0n)};
 }
 function delegatedSeconds(){
@@ -89,6 +103,27 @@ function cloudQuote(run){
 }
 function collectOverflow(amount){
   if(g.world&&specialized(1)&&amount>0)g.contextTokens=Math.min(60000,g.contextTokens+amount);
+}
+// Batch jobs only use earned tokens beyond a minute of full operation.
+function batchQuote(people){
+  if(g.world){
+    // One shard per active veteran level over ten. Never spend the warp or ticket reserve.
+    let slots=0;
+    for(let i=0;i<g.tier;i++)if(participating(i))slots+=Math.max(0,countAt(i)-10);
+    const spare=Math.max(0,g.free-80000-60*people);
+    const jobs=Math.min(slots,Math.floor(spare/240));
+    return {seconds:jobs/36,cost:jobs*240,slots};
+  }
+  const unit=8*people;
+  const reserve=Math.max(60*people,g.epoch&&samples(g)?studyCost(g):0);
+  const seconds=people?Math.max(0,Math.min(12,Math.floor((g.free-reserve)/unit))):0;
+  return {seconds,cost:seconds*unit};
+}
+function runBatch(run,full){
+  const {seconds,cost}=batchQuote(full.people);
+  if(!seconds)return;
+  g.free-=cost;
+  advance(Math.floor(seconds*run.work));
 }
 function campaignTick(run){
   g.cycle=(g.cycle+1)%180;
@@ -115,7 +150,11 @@ function workTick(time,full){
   advance(run.work);
   g.worked+=run.people;
   if(g.training)study(1);
-  if(g.world&&!ready())campaignTick(run);
+  if(!ready()){
+    if(g.world)campaignTick(run);
+    else if(g.tier)g.cycle=(g.cycle+1)%60;
+    if(g.tier&&g.cycle%60===0&&!ready())runBatch(run,full);
+  }
   if(!ready()&&g.idle){
     if(specialized(6)&&g.charge>=50)return run.pay+compileBatch(run,2,time);
     if(canAutoWarp(full))useWarp();
@@ -137,8 +176,7 @@ function updateBadges(){
   const shop=["plugin","ai","agent"].some(id=>!$(id).disabled);
   const agents=g.agent&&net.some((_,i)=>participating(i)&&countAt(i)>0&&countAt(i)<40&&g.cash>=upgradeCost(i));
   const abilities=perks.some(affordable);
-  const fuel=g.agent&&(!$("train").disabled||sources.some(s=>
-    availableSource(s)&&g[s.id]<4&&g.cash>=sourcePrice(s)));
+  const fuel=g.agent&&(canTune()||sources.some(canBuySource));
   for(const [id,on] of Object.entries({shopTab:shop,agentsTab:agents,abilitiesTab:abilities,fuelTab:fuel,
       shopLink:shop,deskLink:fuel,labLink:agents,skillLink:abilities,projectLink:g.agent&&(!$("acquire").disabled||ticketsReady()>0)})){
     $(id).classList.toggle("available",on);
@@ -212,7 +250,7 @@ function renderRanks(full){
     const [icon,name]=projects[i];
     const on=participating(i),owned=g[specialties[i][0]];
     const short=n&&prod<full.people+n;
-    const key=[rank,on,owned,n,g.tech,cost,g.world,g.idle,g.orders,g.route,full.pay,
+    const key=[rank,on,owned,n,g.tech,cost,g.world,g.idle,g.orders,g.route,full.pay,g.inference,
       short?prod:0,short?supply:0,short?base:0,short?full.people:0].join("/");
     const disabled=on&&(!n||g.cash<cost);
     if(b.disabled!==disabled)b.disabled=disabled;
@@ -221,9 +259,10 @@ function renderRanks(full){
     row.classList.toggle("standby",!on);
     row.querySelector("h3").textContent=icon+" "+toolNames[i]+" · Lv."+rank;
     row.querySelector(".skillNote").textContent=(i?name+" 模型 · ":"")+agentSkills[i];
-    row.querySelector(".skillJump").textContent=specialties[i][1]+" · "+(!owned?(rank<4?"4级解锁":"去购买"):!on?"待机":i===5?"推理详情":i===6?"编译详情":i===4?"增产与跃迁":"自动生效")+" ›";
+    row.querySelector(".skillJump").textContent=specialties[i][1]+" · "+(!owned?(rank<specialtyRank(i)?specialtyRank(i)+"级解锁":"去购买"):!on?"待机":i===5?"推理详情":i===6?"编译详情":i===4?"增产与跃迁":"自动生效")+" ›";
     row.querySelector("b").textContent="基础 "+fmt(dps(i))+(n?" → "+fmt(dps(i,rank+n)):"")+" DPS";
     row.querySelector("p").textContent=n?"每秒 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" 元 · 多用 "+n+" Token":"每秒消耗 "+rank+" Token";
+    if(g.world&&on&&i<g.tier)row.querySelector("p").textContent+=" · 分担 "+Math.max(0,rank-10)+(n?" → "+Math.max(0,rank+n-10):"")+" 份推理";
     const warning=row.querySelector(".shortfall");
     warning.textContent=short?"当前全队 +"+fmt(crewStats(supply,i,n).work-base)+" DPS · 满供还缺 "+(full.people+n-prod)+"/秒":"";
     if(!on){
@@ -253,6 +292,9 @@ function showTeam(){
   if(!g.agent)return;
   const full=crewStats(),prod=production(),stock=g.free+g.tokens;
   const active=crewStats(stock+prod);
+  const assist=$("assist");
+  setFlag(assist,"hidden",slots()<=1);
+  if(!assist.hidden)setText(assist,"老助手超过 Lv.10 的在岗等级可协作接单。当前 "+Math.min(120,active.support)+"/120 级，基础补贴 +"+fmt(active.bonus)+" 元/秒。"+(g.world?"另可分担星际推理。":""));
   const short=full.people-prod;
   setText($("speed"),fmt(active.work));
   const events=[];
@@ -272,7 +314,19 @@ function showTeam(){
   if(tab==="fuel")renderSources();
   setText($("balance"),short>0?"\u6bcf\u79d2\u7f3a "+short+" Token \u00b7 \u8fd8\u80fd\u6ee1\u4f9b "+fmt(Math.floor(stock/short))+" \u79d2":"\u6bcf\u79d2\u7ed3\u4f59 "+fmt(-short)+" Token");
   setText($("techLevel"),"\u6a21\u578b\u5fae\u8c03 \u00b7 Lv."+g.tech);
-  setFlag($("train"),"disabled",g.tech>=10||g.free<trainingPrice());
+  const batch=$("localBatch");
+  setFlag(batch,"hidden",!g.tier||ready());
+  if(!batch.hidden){
+    const q=batchQuote(full.people);
+    const clock=(60-g.cycle%60)+" 秒后结算";
+    const forecast="按当前库存花 "+fmt(q.cost)+" Token，推进 "+fmt(q.seconds)+" 秒。";
+    setText(batch,g.world?
+      "分布式推理 · "+clock+"。老助手分担 "+(q.cost/240)+"/"+q.slots+" 份。保留 8 万 Token 和 60 秒用量。"+forecast:
+      "自动预编译 · "+clock+"。保留 60 秒用量，每次最多推进 12 秒。"+forecast);
+  }
+  setFlag($("train"),"disabled",!canTune());
+  setText($("tuneHint"),g.tech>=10?"":g.tech>=trainingLimit()?
+    "\u661f\u9645 "+(Math.floor(g.tech/2)+1)+" \u5f00\u653e\u4e0b\u4e24\u7ea7":"\u5f53\u524d\u53ef\u7814\u53d1\u81f3 Lv."+trainingLimit());
   setButton($("train"),g.tech>=10?"已满级":"研发",g.tech<10?fmt(trainingPrice())+" Token":"");
   setText($("researchInfo"),"\u53ef\u7528\u4e8e\u7814\u53d1\u7684 Token "+fmt(g.free)+" / "+fmt(capacity())+" \u00b7 \u53e6\u6709 "+fmt(g.tokens)+" Token \u6765\u81ea\u8d2d\u4e70\uff0c\u4ec5\u4f9b Agent \u4f7f\u7528\u3002");
   if(tab==="agents")renderRanks(full);
@@ -289,9 +343,7 @@ function bindTeam(){
   $("bulk").onchange=showTeam;
   $("train").onclick=()=>{
     tick();
-    if(g.tech>=10||g.free<trainingPrice())return;
-    g.free-=trainingPrice();
-    g.tech++;
+    if(!tune())return;
     draw();
   };
 }
