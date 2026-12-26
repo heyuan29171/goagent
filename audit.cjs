@@ -12,6 +12,10 @@ const load=new Function('document','performance','matchMedia','setInterval','set
 draw=()=>{recent.length=0};
 let usage,compiling=false;
 const compile=compileBatch,earn=earnTokens;
+// Suppress the reserve for a paid-but-inactive role in isolated probes.
+let paidRole;
+const gate=prerequisite;
+prerequisite=p=>paidRole&&p.key===paidRole?"paid":gate(p);
 compileBatch=(...args)=>{
   compiling=true;
   try{return compile(...args)}finally{compiling=false}
@@ -27,15 +31,16 @@ earnTokens=amount=>{
   }
   return gain;
 };
-return {plans,buildPlan,planTotal,sources,perks,manualAction,crewStats,production,ready,rankReady,fee,packSize,
+return {plans,buildPlan,planTotal,sources,perks,prerequisite,target,reviewPercent,cloudQuote,batchQuote,trainingPrice,workTick,warpLimit,contextLimit,canaryPercent,autoBatchSize,shardPercent,libraryPermille,retrySeconds,
+  loadState:(s,key)=>{paidRole=key;return g={...s}},manualAction,crewStats,production,ready,rankReady,fee,packSize,
   affordable,buyAbility,canBuySource,buySource,upgrade,upgradeCost,participating,
   minRank,canTune,tune,finished,stage,quote,tick,settleAway,trainModel,samples,studyTime,
-  reset(stats){usage=stats;g={...initial,reduced:true};lastManual=-Infinity;next=1000;recent.length=0;return g}}
+  reset(stats){paidRole=undefined;usage=stats;g={...initial,reduced:true};lastManual=-Infinity;next=1000;recent.length=0;return g}}
 `);
 const sim=load(dom,{now:()=>now},()=>({matches:true}),noop,noop,noop,{getItem:()=>null,setItem:noop});
 function play(mode,omit='',record=false){
   now=0;
-  const usage={keys:0,cache:0,recycles:0,recovered:0,compressed:0,lost:0,builds:[]};
+  const usage={roles:[],keys:0,cache:0,recycles:0,recovered:0,compressed:0,lost:0,builds:[]};
   const g=sim.reset(usage),events=[],buys={},stages=[],seen={},metrics={starved:0,work:0,presses:0,seconds:0,usage};
   const mark=(key,amount=1)=>{buys[key]=(buys[key]||0)+amount};
   function event(key){
@@ -94,7 +99,19 @@ function play(mode,omit='',record=false){
     if(g.tier>=3&&!g.idle)press('idle');
     const wallet=g.cash;
     if(g.level<3&&omit!=='plugin3'&&g.cash>=90n)press('plugin');
-    for(const p of sim.perks)if(omit!==p.key&&sim.buyAbility(p)){mark(p.key);event('buy-'+p.key)}
+    for(const p of sim.perks){
+      if(g[p.key]||omit===p.key||sim.prerequisite(p))continue;
+      const pay=sim.crewStats().pay;
+      const before=g.cash,progress=g.done;
+      if(!sim.buyAbility(p))continue;
+      if(p.rank&&mode.capture)mode.capture(p,{...g},progress);
+      if(p.rank)usage.roles.push({key:p.key,stage:sim.stage(),owner:p.tool,level:g['rank'+p.tool],
+        elapsed:(now-stageStart)/1000,at:Math.round(100*progress/sim.target(g.tier)),price:String(p.cost),
+        incomeSeconds:Math.round(Number(p.cost)/Number(pay)),balanceSeconds:Math.round(Number(before)/Number(pay)),
+        payGain:Math.round(100*Number(sim.crewStats().pay-pay)/Number(pay))});
+      mark(p.key);
+      event('buy-'+p.key);
+    }
     for(const s of sim.sources){
       if(omit===s.id)continue;
       while(omit!==s.id+':'+(g[s.id]+1)&&sim.canBuySource(s))source(s);
@@ -158,7 +175,9 @@ const profiles=[
   {name:'hands',town:10,space:30,taps:6,tech:10},
   {name:'awayFromKeyboard',town:60,space:300,taps:0,tech:10}
 ];
-if(process.argv.includes('--plans')){
+if(require.main!==module){
+  module.exports={profiles,sim,play};
+}else if(process.argv.includes('--plans')){
   for(const mode of profiles){
     for(const first of [undefined,'relay','incremental','mesh']){
       const full=play({...mode,first,timing:true}).metrics;
@@ -195,12 +214,15 @@ if(process.argv.includes('--plans')){
       assert(test.metrics.seconds);
       deltas[id]=test.metrics.seconds-base.metrics.seconds;
     }
-    console.log(town,JSON.stringify(base.metrics.usage),JSON.stringify(deltas));
+    console.log(town,JSON.stringify(deltas));
   }
 }else{
   for(const mode of profiles){
     const base=play(mode);
     assert.equal(base.stages.length,22);
+    assert.equal(base.metrics.usage.roles.length,20);
+    assert.equal(base.metrics.starved,0);
+    if(mode.name==='idle')assert(Math.abs(base.metrics.seconds-36000)<=1200);
     assert(base.metrics.maxedAt>0);
     assert.equal(base.metrics.maxedWorld,12);
     assert(base.metrics.seconds-base.metrics.maxedAt<=1800);
@@ -220,9 +242,19 @@ if(process.argv.includes('--plans')){
       return r.metrics.seconds===null?'timeout@'+r.stopped:r.metrics.seconds-base.metrics.seconds;
     };
     const keys=['plugin3',...sim.plans.map(([key])=>key),...sim.sources.map(s=>s.id),...sim.perks.map(p=>p.key),...Array.from({length:10},(_,i)=>'rank'+i)];
-    for(const key of keys)console.log('SKIP',mode.name,key,delta(key));
+    for(const key of keys){
+      const elapsed=delta(key);
+      console.log('SKIP',mode.name,key,elapsed);
+      if(sim.perks.some(p=>p.rank&&p.key===key)){
+        assert(Number.isFinite(elapsed)&&elapsed>0,mode.name+' no net benefit: '+key);
+      }
+    }
     if(mode.name==='idle'){
-      for(const s of sim.sources)console.log('CAP',s.id,[2,3,4].map(k=>delta(s.id+':'+k)).join(' '));
+      for(const s of sim.sources){
+        const caps=[2,3,4].map(k=>delta(s.id+':'+k));
+        console.log('CAP',s.id,caps.join(' '));
+        assert(caps[0]>caps[1]&&caps[1]>caps[2]&&caps[2]>0,'check '+s.id+' marginal value');
+      }
       console.log('TECH',Array.from({length:10},(_,i)=>delta('',i)).join(' '));
     }
   }

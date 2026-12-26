@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const host=typeof gameHost==="undefined"?null:gameHost;
 const initial = {...modelDefaults,prep:0,relay:0,incremental:0,mesh:0,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  continues:0,version:11,cloud:true,cycle:0,tickets:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
+  continues:0,version:12,cloud:true,cycle:0,tickets:0,clients:0,treeRuns:0,legacyPlans:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -60,7 +60,7 @@ try {
     if(saved.version>=4&&data.world){
       const goal=target(data.tier,data.world);
       data.done=Math.round(data.done/(worldGoals[data.world-1]*20600000)*goal);
-      if(data.review&&data.done>=reviewGoal(goal))data.done=goal;
+      if(data.review&&data.done>=reviewGoal(goal,data))data.done=goal;
     }
     data.version=8;
   }
@@ -68,22 +68,35 @@ try {
     data.done=Math.round(data.done/(worldGoals[data.world-1]*46600000)*target(data.tier,data.world));
   }
   if(saved&&saved.version<10&&data.orders)data.clients=Math.min(6,data.tier+data.world);
-  if(saved&&saved.version===10&&data.world>=6&&data.world<=worlds.length){
+  if(saved&&saved.version===10&&data.world>=1&&data.world<=worlds.length){
     const old=worldGoals[data.world-1]*48600000;
     data.done=Math.round(data.done/old*target(9,data.world));
   }
-  data.version=11;
+  if(saved&&saved.version===11&&data.world>=1&&data.world<=worlds.length){
+    // Round once, in integers. Old saves keep the same percent, including earned pre-work.
+    const migrate=(n,w)=>{
+      const old=BigInt(previousScale[w-1]);
+      return Number((BigInt(n)*BigInt(starScale[w-1])+old/2n)/old);
+    };
+    if(data.world>=6){
+      const goal=worldGoals[data.world-1]*486000*previousScale[data.world-1];
+      data.legacyPlans=(data.world-6)*6+[0,38,55,66,76,87].filter(n=>data.done>=goal/100*n).length;
+    }
+    data.done=migrate(data.done,data.world);
+    if(data.prep&&data.world<worlds.length)data.prep=migrate(data.prep,data.world+1);
+  }
+  data.version=12;
   if(!Number.isSafeInteger(data.prep)||data.prep<0||!data.world||data.world>=worlds.length||
      data.done<target(9,data.world)||data.prep>prepLimit(data.world))data.prep=0;
   for(const [key] of plans)if(!Number.isInteger(data[key])||data[key]<0||data[key]>14)data[key]=0;
-  if(data.review&&data.tier===9&&data.done>=reviewGoal(target(9,data.world)))data.done=target(9,data.world);
+  if(data.tier===9&&data.done>=reviewGoal(target(9,data.world),data))data.done=target(9,data.world);
   data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;
   data.bank=0;
   if(data.cash>=0n && Object.keys(initial).filter(k=>k!=="cash").every(k=>typeof data[k] === typeof initial[k] &&
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
     data.world<=worlds.length && sources.every(s=>data[s.id]<=4) && data.tech<=10 &&
-    data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 && data.tickets<=18 && data.cycle<180 && data.clients<=6 && data.contextTokens<=60000 && data.contextUsed<=5 &&
+    data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 && data.tickets<=18 && data.cycle<180 && data.clients<=6 && data.warps<=9 && data.treeRuns<=2 && data.legacyPlans<=42 && data.contextTokens<=108000 && data.contextUsed<=9 &&
     (!data.tier||data.agent) && (!data.idle||data.tier>=3)) g=data;
 } catch {}
 if(host&&host.saved!==undefined&&!g.savedAt)throw new Error("Invalid save");
@@ -330,6 +343,7 @@ $("restart").onclick=()=>{
   if(confirm("\u6e05\u7a7a\u5f53\u524d\u8fdb\u5ea6\uff0c\u4ece\u7b2c\u4e00\u884c\u4ee3\u7801\u91cd\u65b0\u5f00\u59cb\uff1f"))restartGame();
 };
 function restartGame(reborn=false){
+  stopNavigation();
   if(reborn!==true)g={...initial,reduced:g.reduced};
   next=performance.now()+1000;
   lastManual=-Infinity;
@@ -356,11 +370,19 @@ $("quickCode").onclick=()=>{
     $("cash").animate([{color:"#bd5314",transform:"scale(1.2)"},{color:"inherit",transform:"scale(1)"}],{duration:220});
   }
 };
-$("deskLink").onclick=()=>g.agent?openTab("fuel"):window.scrollTo(0,0);
+$("deskLink").onclick=()=>g.agent?openTab("fuel"):showDesk();
 $("shopLink").onclick=()=>openTab("shop");
 $("labLink").onclick=()=>openTab("agents");
 $("skillLink").onclick=()=>openTab("abilities");
 $("projectLink").onclick=()=>showProject();
+// WebKit may still deliver native pinch gestures in an embedded document.
+// Do not intercept a single finger, mouse wheel or keyboard zoom.
+if(typeof window!=="undefined"&&navigator.maxTouchPoints>0){
+  const blockPinch=e=>{if(e.cancelable)e.preventDefault()};
+  for(const type of ["gesturestart","gesturechange"]){
+    document.addEventListener(type,blockPinch,{passive:false});
+  }
+}
 bindAway();
 if(host)host.bind(pauseGame,()=>{if(away&&!document.hidden)resumeGame()});
 resumeGame();

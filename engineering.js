@@ -5,11 +5,11 @@ const plans=[
   ["incremental","\u2699 \u589e\u91cf\u7f16\u8bd1","\u590d\u7528\u6784\u5efa\u4ea7\u7269\uff0c\u6bcf\u6b21\u7f16\u8bd1\u591a\u63a8\u8fdb 0.5 \u79d2\u3002"],
   ["mesh","\u2726 \u534f\u4f5c\u7f51\u7edc","\u8001\u52a9\u624b\u6bcf\u4efd\u63a8\u7406\u591a\u5b8c\u6210 15% \u5de5\u4f5c\u91cf\uff0c\u4e0d\u591a\u8017 Token\u3002"]
 ];
-const planSteps=[0,38,55,66,76,87];
+const planSteps=[0,47,65,71,77,83];
 const planTotal=()=>g.relay+g.incremental+g.mesh;
 function blueprints(){
   if(g.world<6)return 0;
-  return (g.world-6)*6+planSteps.filter(n=>g.done>=target(9)/100*n).length;
+  return Math.max(g.legacyPlans,(g.world-6)*6+planSteps.filter(n=>g.done>=target(9)/100*n).length);
 }
 function planPrice(key){
   return output(9)*BigInt(900+120*g[key]);
@@ -21,6 +21,7 @@ function buildPlan(key){
   if(!plans.some(([id])=>id===key)||!planAvailable(key))return false;
   g.cash-=planPrice(key);
   g[key]++;
+  if(libraryPermille())advance(target(9)/1000*libraryPermille());
   if(planTotal()===42)advance(target(9)/100*3);
   return true;
 }

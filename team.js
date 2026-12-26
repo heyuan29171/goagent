@@ -43,6 +43,7 @@ function upgrade(i,limit){
   if(!participating(i)||!n||cost>g.cash)return false;
   g.cash-=BigInt(cost);
   g["rank"+i]+=n;
+  if(i===9&&g.mergeQueue)advance(0);
   return true;
 }
 const trainingPrice=()=>(specialized(7)?30:60)*2**g.tech;
@@ -75,6 +76,7 @@ function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
     people+=n;
     if(i<g.tier)support+=Math.max(0,n-10);
     pay+=BigInt(n)*output(i);
+    if(i===0&&g.orders)pay+=commission(n);
     work+=dps(i,n);
   }
   // Support is paid at the lead's town rate. Do not compound it with space multipliers.
@@ -93,16 +95,24 @@ function delegatedSeconds(){
 }
 // A fixed tariff per world and research level, independent of savings.
 function cloudQuote(run){
-  const price=output(9)*BigInt(4800-240*g.solar);
-  const budget=g.cash-60n*run.pay;
+  const unit=output(9),base=unit*BigInt(4800-240*g.solar);
+  const price=base+unit*BigInt(100*cloudBurst());
+  // A one-minute cloud job must not drain the savings for a newly available role.
+  let reserve=60n*run.pay;
+  for(const p of spaceRoles){
+    if(!g[p.key]&&p.cost>reserve&&!prerequisite(p))reserve=p.cost;
+  }
+  const budget=g.cash-reserve;
   const cost=budget<0n?0n:budget>price?price:budget;
   const clients=specialized(0)?g.clients:0;
   const seconds=14+clients+delegatedSeconds()+g.quant+2*g.relay+g.server+(senior(0)?1:0);
-  const work=Number(BigInt(run.work*seconds)*cost/price);
-  return {price,cost,work,seconds};
+  // Spare funds buy a second pool only after the original quote has been paid.
+  const work=cost<=base?BigInt(run.work*seconds)*cost/base:
+    BigInt(run.work*seconds)+BigInt(run.work)*(cost-base)/(unit*100n);
+  return {price,cost,reserve,work:Number(work),seconds:seconds+cloudBurst()};
 }
 function collectOverflow(amount){
-  if(g.world&&specialized(1)&&amount>0)g.contextTokens=Math.min(60000,g.contextTokens+amount);
+  if(g.world&&amount>0&&contextLimit())g.contextTokens=Math.min(contextLimit(),g.contextTokens+amount);
 }
 // Batch jobs only use earned tokens beyond a minute of full operation.
 function batchQuote(people){
@@ -114,12 +124,12 @@ function batchQuote(people){
     const spare=Math.max(0,g.free-80000-60*people);
     const jobs=Math.min(slots,Math.floor(spare/240));
     // Shared workers fuse shards from the same context.
-    return {seconds:jobs*(100+15*g.mesh)*(10+g.pool)/36000,cost:jobs*240,slots};
+    return {seconds:jobs*(100+15*g.mesh)*(10+g.pool)*(100+shardPercent())/3600000,cost:jobs*240,slots};
   }
   const unit=8*people;
   const reserve=Math.max(60*people,g.epoch&&samples(g)?studyCost(g):0);
-  const seconds=people?Math.max(0,Math.min(12,Math.floor((g.free-reserve)/unit))):0;
-  return {seconds,cost:seconds*unit};
+  const paid=people?Math.max(0,Math.min(localLimit(),Math.floor((g.free-reserve)/unit))):0;
+  return {seconds:paid+(specialized(4)?Math.floor(paid/3):0),cost:paid*unit};
 }
 function runBatch(run,full){
   const {seconds,cost}=batchQuote(full.people);
@@ -130,10 +140,16 @@ function runBatch(run,full){
 function campaignTick(run){
   g.cycle=(g.cycle+1)%180;
   if(g.cycle%60)return;
+  if(!g.cycle&&g.idle)reasoningStep(10);
+  if(!g.world||ready())return;
+  if(veteran(0))advance(run.work*bands(0));
+  if(!g.cycle&&veteran(5)&&g.treeRuns<2&&!ready()){
+    g.treeRuns++;
+    advance(target(9)/400*bands(5));
+  }
   // Replay recorded keyboard macros even when the player steps away.
   if(g.keys)advance(run.work*(g.keys+(g.keys===4?1:0)));
-  if(!g.cycle&&g.solar&&!ready())advance(run.work*g.solar);
-  if(!g.cycle&&g.idle&&!ready())reasoningStep(10);
+  if(!g.cycle&&g.solar&&!ready())advance(run.work*g.solar*2);
   if(g.cloud&&!ready()){
     const {cost,work}=cloudQuote(run);
     if(work){g.cash-=cost;advance(work);}
@@ -156,22 +172,22 @@ function workTick(time,full){
   g.worked+=run.people;
   if(g.training)study(1);
   if(!ready()){
-    if(g.world)campaignTick(run);
-    else if(g.tier)g.cycle=(g.cycle+1)%60;
+    if(g.tier)campaignTick(run);
     if(g.tier&&g.cycle%60===0&&!ready())runBatch(run,full);
   }
   if(!ready()&&g.idle){
-    if(specialized(6)&&g.charge>=50)return run.pay+compileBatch(run,2,time);
+    const size=autoBatchSize();
+    if(size&&g.charge>=25*size)return run.pay+compileBatch(run,size,time);
     if(canAutoWarp(full))useWarp();
   }
   return run.pay;
 }
 function canAutoWarp(full){
-  return g.idle&&specialized(4)&&g.world&&g.tech===10&&g.warps<5&&g.free>=60000+60*full.people;
+  return autoWarp()&&g.world&&g.tech===10&&g.warps<warpLimit()&&g.free>=60000+60*full.people;
 }
 const warpPermille=()=>(specialized(4)?10:5)+g.farm+(senior(4)?3:0);
 function useWarp(){
-  if(!g.world||g.tech<10||ready()||g.free<60000||g.warps>=5)return;
+  if(!g.world||g.tech<10||ready()||g.free<60000||g.warps>=warpLimit())return;
   g.free-=60000;
   g.warps++;
   advance(Math.ceil(target(g.tier)/1000*warpPermille()));
@@ -182,35 +198,106 @@ function updateBadges(){
   const shop=["plugin","ai","agent"].some(id=>!$(id).disabled);
   const agents=g.agent&&net.some((_,i)=>participating(i)&&countAt(i)>0&&countAt(i)<40&&g.cash>=upgradeCost(i));
   const abilities=perks.some(affordable);
+  const projectHint=!g.agent?"":!$("acquire").disabled?"项目可交付":ticketsReady()?"可交付工单":
+    plans.some(([key])=>planAvailable(key))?"有蓝图可建设":"";
   const fuel=g.agent&&(canTune()||sources.some(canBuySource));
   for(const [id,on] of Object.entries({shopTab:shop,agentsTab:agents,abilitiesTab:abilities,fuelTab:fuel,
-      shopLink:shop,deskLink:fuel,labLink:agents,skillLink:abilities,projectLink:g.agent&&(!$("acquire").disabled||ticketsReady()>0||plans.some(([key])=>planAvailable(key)))})){
+      shopLink:shop,deskLink:fuel,labLink:agents,skillLink:abilities,projectLink:!!projectHint})){
     $(id).classList.toggle("available",on);
-    const title=on&&id==="projectLink"?($("acquire").disabled?"可交付工单":"项目可交付"):on?"\u6709\u53ef\u89e3\u9501\u6216\u5347\u7ea7\u7684\u9879\u76ee":"";
+    const title=id==="projectLink"?projectHint:on?"\u6709\u53ef\u89e3\u9501\u6216\u5347\u7ea7\u7684\u9879\u76ee":"";
     if($(id).title!==title)$(id).title=title;
   }
 }
 const shortcuts={agents:"labLink",abilities:"skillLink",shop:"shopLink",fuel:"deskLink",project:"projectLink"};
 function markSection(name){
-  for(const [section,id] of Object.entries(shortcuts))$(id).classList.toggle("current",section===name);
+  for(const [section,id] of Object.entries(shortcuts)){
+    $(id).classList.toggle("current",section===name);
+    if(section===name)$(id).setAttribute?.("aria-current","location");
+    else $(id).removeAttribute?.("aria-current");
+  }
+}
+const navigationMotion=()=>!g.reduced&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+let navigationFrame=0,arrival;
+function stopNavigation(){
+  if(navigationFrame)cancelAnimationFrame(navigationFrame);
+  navigationFrame=0;
+  arrival?.cancel();
+  arrival=null;
+}
+// Keep long trips through the roster short. Reuse the platform's safe-area padding.
+function slidePage(target,done){
+  const root=document.documentElement,from=window.scrollY;
+  const stats=document.querySelector(".stats"),style=getComputedStyle(stats);
+  const sticky=style.position==="sticky"?(parseFloat(style.top)||0)+stats.offsetHeight+10:0;
+  const inset=Math.max(sticky,parseFloat(getComputedStyle(root).scrollPaddingTop)||12);
+  const top=target?target.getBoundingClientRect().top:0;
+  const visible=target===$("views")&&top>=0&&top<innerHeight-200;
+  const end=visible?from:Math.max(0,Math.min(root.scrollHeight-innerHeight,target?from+top-inset:0));
+  const distance=end-from;
+  if(!navigationMotion()||Math.abs(distance)<4){
+    window.scrollTo(0,end);
+    done?.();
+    return;
+  }
+  const start=performance.now(),duration=Math.min(440,210+Math.abs(distance)*0.14);
+  function step(now){
+    const t=Math.max(0,Math.min(1,(now-start)/duration));
+    window.scrollTo(0,from+distance*t*t*(3-2*t));
+    navigationFrame=t<1?requestAnimationFrame(step):0;
+    if(t===1)done?.();
+  }
+  navigationFrame=requestAnimationFrame(step);
+}
+function showSection(panel,anchor=panel,from=window.scrollY){
+  // A shorter tab can clamp scrollY. Ease that remaining shift with the column.
+  const jump=window.scrollY-from;
+  slidePage(anchor);
+  if(navigationFrame||!navigationMotion())return;
+  const shifted=jump<-4;
+  arrival=(shifted?panel.parentElement:panel).animate?.([
+    {opacity:.75,transform:"translateY("+(shifted?jump:16)+"px)"},
+    {opacity:1,transform:"translateY(0)"}
+  ],{duration:240,easing:"ease-out"});
+}
+function locateAction(target){
+  const motion=navigationMotion();
+  // scrollIntoView also positions the inner desktop list.
+  target.scrollIntoView({behavior:motion?"smooth":"auto",block:"center"});
+  if(motion)arrival=target.animate?.([{backgroundColor:"#ffea9f",offset:.45},{}],{duration:1250});
+}
+function showDesk(){
+  stopNavigation();
+  markSection("fuel");
+  slidePage(matchMedia("(max-height:470px)").matches?$("scene"):null);
 }
 function showProject(tools=false){
+  stopNavigation();
   markSection("project");
-  if(tools)$("tools").open=true;
-  const dest=tools?$("tools"):$("lab");
-  dest.scrollIntoView({block:tools?"center":"start"});
+  if(!tools)return showSection($("lab"));
+  $("tools").open=true;
+  locateAction($("tools"));
 }
 function openTab(tab,focusId){
-  currentTab=g.agent?tab:"shop";
-  markSection(currentTab);
-  draw();
-  const focus=focusId&&$(focusId);
-  if(focus){
-    focus.closest("article").scrollIntoView({block:"center"});
-    focus.closest("article").animate?.([{background:"#ffea9f"},{background:"transparent"}],{duration:g.reduced?0:1100});
-  }else if(matchMedia("(max-width:850px)").matches){
-    $(currentTab).scrollIntoView({block:"start"});
+  stopNavigation();
+  const mobile=matchMedia("(max-width:850px)").matches;
+  const previous=$(currentTab),nextTab=g.agent?tab:"shop";
+  function enter(){
+    const from=typeof window!=="undefined"?window.scrollY:0;
+    currentTab=nextTab;
+    if(currentTab==="abilities")$("perks")._stage=null;
+    markSection(currentTab);
+    draw();
+    if(typeof window==="undefined")return;
+    if(currentTab==="abilities"&&!focusId)$("perks").scrollTop=0;
+    const focus=focusId&&$(focusId);
+    if(focus)return locateAction(focus.closest("article")||focus);
+    const panel=$(currentTab);
+    showSection(panel,mobile||!g.agent?panel:$("views"),from);
   }
+  // A short page would otherwise collapse the scroll range before the trip begins.
+  if(mobile&&!focusId&&currentTab!==nextTab&&navigationMotion()&&previous.getBoundingClientRect().top<0)
+    slidePage(previous,enter);
+  else enter();
 }
 const agentSkills=[
   "\u4efb\u52a1\u961f\u5217 \u00b7 \u4f60\u4e0b\u73ed\uff0c\u5b83\u63a5\u7740\u8dd1\u3002",
@@ -232,10 +319,12 @@ function renderRanks(full){
       const row=document.createElement("article");
       if(i===0)row.id="firstRank";
       row.innerHTML='<div><h3></h3><small class="skillNote"></small><b></b><p></p><span class="shortfall"></span></div><button></button>';
-      const link=document.createElement("button");
-      link.className="skillJump";
-      link.onclick=()=>openTab("abilities","buy-"+specialties[i][0]);
-      row.querySelector("div").append(link);
+      for(const role of [firstRoles[i],starRoles[i]]){
+        const link=document.createElement("button");
+        link.className="skillJump";
+        link.onclick=()=>openTab("abilities","buy-"+role.key);
+        row.querySelector("div").append(link);
+      }
       row.lastElementChild.onclick=()=>{
         tick();
         if(!participating(i)){openTab("abilities");return;}
@@ -254,9 +343,18 @@ function renderRanks(full){
     const i=g.tier-k,rank=countAt(i),b=row.lastElementChild;
     const {n,cost}=quote(i,$("bulk").checked?10:1);
     const [icon,name]=projects[i];
-    const on=participating(i),owned=g[specialties[i][0]];
+    const on=participating(i);
+    const [first,star]=row.querySelectorAll(".skillJump");
+    const showStar=g[firstRoles[i].key]||stage()>=starRoles[i].tier;
+    setFlag(star,"hidden",!showStar);
+    for(const [btn,role] of [[first,firstRoles[i]],[star,starRoles[i]]]){
+      if(btn.hidden)continue;
+      setText(btn,roleLabel(role));
+      btn.classList.toggle("owned",g[role.key]&&on);
+      btn.classList.toggle("buyable",affordable(role));
+    }
     const short=n&&prod<full.people+n;
-    const key=[rank,on,owned,n,g.tech,cost,g.world,g.idle,g.orders,g.route,full.pay,g.inference,
+    const key=[rank,on,n,g.tech,cost,g.world,g.idle,g.orders,g.route,full.pay,g.inference,
       short?prod:0,short?supply:0,short?base:0,short?full.people:0].join("/");
     const disabled=on&&(!n||g.cash<cost);
     if(b.disabled!==disabled)b.disabled=disabled;
@@ -265,7 +363,6 @@ function renderRanks(full){
     row.classList.toggle("standby",!on);
     row.querySelector("h3").textContent=icon+" "+toolNames[i]+" · Lv."+rank;
     row.querySelector(".skillNote").textContent=(i?name+" 模型 · ":"")+agentSkills[i];
-    row.querySelector(".skillJump").textContent=specialties[i][1]+" · "+(!owned?(rank<specialtyRank(i)?specialtyRank(i)+"级解锁":"去购买"):!on?"待机":i===5?"推理详情":i===6?"编译详情":i===4?"增产与跃迁":"自动生效")+" ›";
     row.querySelector("b").textContent="基础 "+fmt(dps(i))+(n?" → "+fmt(dps(i,rank+n)):"")+" DPS";
     row.querySelector("p").textContent=n?"每秒 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" 元 · 多用 "+n+" Token":"每秒消耗 "+rank+" Token";
     if(g.world&&on&&i<g.tier)row.querySelector("p").textContent+=" · 分担 "+Math.max(0,rank-10)+(n?" → "+Math.max(0,rank+n-10):"")+" 份推理";
@@ -305,8 +402,8 @@ function showTeam(){
   setText($("speed"),fmt(active.work));
   const events=[];
   if(g.compiles)events.push("\u5df2\u7f16\u8bd1 "+g.compiles+" \u6b21");
-  if(g.warps)events.push("\u8dc3\u8fc1 "+g.warps+"/5");
-  if(specialized(9))events.push("94% \u9a8c\u6536");
+  if(g.warps)events.push("\u8dc3\u8fc1 "+g.warps+"/"+warpLimit());
+  if(reviewPercent()<100)events.push(reviewPercent()+"% \u9a8c\u6536");
   setFlag($("boost"),"hidden",!events.length);
   setText($("boost"),events.join(" \u00b7 "));
   setText($("runtime"),"\u4ea7 "+fmt(prod)+"/\u79d2 \u00b7 \u9700 "+fmt(full.people)+"/\u79d2");
@@ -328,7 +425,7 @@ function showTeam(){
     const forecast="按当前库存花 "+fmt(q.cost)+" Token，推进 "+fmt(q.seconds)+" 秒。";
     setText(batch,g.world?
       "分布式推理 · "+clock+"。老助手分担 "+(q.cost/240)+"/"+q.slots+" 份。保留 8 万 Token 和 60 秒用量。"+forecast:
-      "自动预编译 · "+clock+"。保留 60 秒用量，每次最多推进 12 秒。"+forecast);
+      "自动预编译 · "+clock+"。保留 60 秒用量，每次最多推进 "+(localLimit()+(specialized(4)?Math.floor(localLimit()/3):0))+" 秒。"+forecast);
   }
   setFlag($("train"),"disabled",!canTune());
   setText($("tuneHint"),g.tech>=10?"":g.tech>=trainingLimit()?
@@ -339,6 +436,10 @@ function showTeam(){
   if(tab==="abilities")renderAbilities();
 }
 function bindTeam(){
+  if(typeof window!=="undefined"){
+    for(const event of ["wheel","touchmove","keydown"])
+      window.addEventListener(event,stopNavigation,{passive:true});
+  }
   for(const tab of ["agents","abilities","fuel","shop"])$(tab+"Tab").onclick=()=>openTab(tab);
   $("supplyLink").onclick=()=>openTab("fuel");
   $("warp").onclick=()=>{

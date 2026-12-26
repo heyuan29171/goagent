@@ -10,7 +10,7 @@ function settleAway(ms){
   function credit(run,n){
     if(g.tier&&!ready())g.cycle+=n;
     if(g.tier>=6&&!ready()&&g.charge<compileLimit()){
-      const goal=specialized(9)?reviewGoal(target(g.tier)):target(g.tier);
+      const goal=reviewGoal(target(g.tier));
       const working=Math.max(0,Math.ceil((goal-g.done)/run.work));
       g.charge=Math.min(compileLimit(),g.charge+Math.min(n,working));
     }
@@ -28,15 +28,16 @@ function settleAway(ms){
       batch=Math.min(batch,59-g.cycle%60);
       if(!g.world)batch=Math.min(batch,Math.ceil((target(g.tier)-g.done)/full.work)-1);
     }
-    if(g.world&&!ready()){
+    if((g.world||specialized(2))&&!ready()){
       // Stop before any milestone that might finish the project early.
-      const goal=target(9);
-      const nextPct=[20,40,50,60,80,94,100].find(p=>goal/100*p>g.done);
+      const goal=target(g.tier);
+      const nextPct=[20,40,50,60,80,reviewPercent(),100].find(p=>goal/100*p>g.done);
       batch=Math.min(batch,Math.ceil((goal/100*nextPct-g.done)/full.work)-1);
     }
     if(!ready()&&g.idle){
-      if(specialized(6))batch=Math.min(batch,49-g.charge);
-      if(specialized(4)&&g.world&&g.tech===10&&g.warps<5){
+      const size=autoBatchSize();
+      if(size)batch=Math.min(batch,25*size-1-g.charge);
+      if(autoWarp()&&g.world&&g.tech===10&&g.warps<warpLimit()){
         const need=60000+60*full.people-g.free;
         if(need<=0)batch=0;
         else if(prod>full.people)batch=Math.min(batch,Math.ceil(need/(prod-full.people))-1);

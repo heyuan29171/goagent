@@ -8,7 +8,8 @@ with sync_playwright() as w:
   b=w.chromium.launch(channel="msedge",headless=True)
  except Error:
   b=w.chromium.launch(channel="chrome",headless=True)
- p=b.new_page(viewport={"width":1366,"height":768},has_touch=True)
+ # The economy checks use a paused clock. navigation_test.py covers animated travel.
+ p=b.new_page(viewport={"width":1366,"height":768},has_touch=True,reduced_motion="reduce")
  errors=[]
  p.on("pageerror",lambda e:errors.append(str(e)))
  def tap(id):
@@ -128,17 +129,18 @@ with sync_playwright() as w:
  click("buy-cli")
  assert p.evaluate("crewStats().work===18&&crewStats().people===9")
  amount=p.evaluate("String(g.cash)")
- assert "216" in p.evaluate("previewEffect(0)")
+ assert p.is_disabled("#buy-orders")
+ assert "Grox Build" in p.locator("#buy-orders").locator("..").inner_text()
  click("buy-orders",2)
  assert p.is_hidden("#boost")
- assert int(amount)-int(p.evaluate("String(g.cash)"))==1080
- assert p.evaluate("crewStats().work===18&&crewStats().pay===378n")
+ assert int(amount)-int(p.evaluate("String(g.cash)"))==0
+ assert p.evaluate("crewStats().work===18&&crewStats().pay===162n")
  click("solo")
  assert p.evaluate("crewStats().work===10&&crewStats().pay===90n")
  assert p.is_hidden("#boost")
  click("solo")
  p.reload()
- assert p.evaluate("g.cli&&g.orders&&!g.solo&&crewStats().pay===378n")
+ assert p.evaluate("g.cli&&!g.orders&&!g.solo&&crewStats().pay===162n")
  assert p.evaluate("output(1)===90n&&output(9)===9000000000n")
  assert "/" not in p.inner_text("#eta")
  click("fuelTab")
@@ -214,8 +216,18 @@ with sync_playwright() as w:
   if i==6:
    p.screenshot(path=out/"lab.png",full_page=True)
   click("abilitiesTab")
-  click("buy-"+p.evaluate("specialties[g.tier][0]"))
-  assert p.evaluate("specialized(g.tier)")
+  assert p.is_disabled("#buy-"+p.evaluate("specialties[g.tier][0]"))
+  if i>=2:
+   role=p.evaluate("firstRoles[g.tier-2].key")
+   if p.is_disabled("#buy-"+role):
+    p.evaluate("()=>{settleAway(600000);draw()}")
+   before=p.evaluate("String(g.cash)")
+   click("buy-"+role,2)
+   assert p.evaluate("specialized(g.tier-2)")
+   assert p.evaluate("cash=>g.cash===BigInt(cash)-firstRoles[g.tier-2].cost",before)
+   if i==2:
+    assert p.evaluate("g.orders&&crewStats().pay>output(2)*BigInt(g.rank2)")
+   if p.is_disabled("#acquire"):p.evaluate("()=>{settleAway(600000);draw()}")
   if i==9:p.screenshot(path=out/"skills.png",full_page=True)
   click("acquire")
  assert p.evaluate("g.launched")
@@ -254,6 +266,13 @@ with sync_playwright() as w:
    click("burst")
    assert p.evaluate("g.free===800")
   p.evaluate("()=>{settleAway(2000*(Math.ceil((target(g.tier)-g.done)/crewStats().work)+1));draw()}")
+  if i<=2:
+   click("abilitiesTab")
+   role=p.evaluate("firstRoles[g.world+7].key")
+   if p.is_disabled("#buy-"+role):p.evaluate("()=>{settleAway(1200000);draw()}")
+   click("buy-"+role)
+   assert p.evaluate("specialized(g.world+7)")
+   click("fuelTab")
   if i==2:
    p.evaluate("settleAway(40000);draw()")
    assert p.is_visible("#prepPanel")
@@ -269,20 +288,20 @@ with sync_playwright() as w:
  Object.assign(old,{version:7,done:worldGoals[11]*10300000,victory:false});
  localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/2&&g.version===11")
+ assert p.evaluate("g.done===target(9)/2&&g.version===12")
  p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
  Object.assign(old,{version:8,done:worldGoals[11]*23300000});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/2&&g.version===11")
+ assert p.evaluate("g.done===target(9)/2&&g.version===12")
  p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
  Object.assign(old,{version:9,done:worldGoals[11]*11650000});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/4&&g.version===11")
+ assert p.evaluate("g.done===target(9)/4&&g.version===12")
  p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
  Object.assign(old,{version:10,done:worldGoals[11]*24300000});
  localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.version===11&&g.done===target(9)/2&&blueprints()===38")
+ assert p.evaluate("g.version===12&&g.done===target(9)/2&&blueprints()===38")
  assert p.is_visible("#engineering")
  click("plan-mesh")
  assert p.evaluate("planTotal()===1")

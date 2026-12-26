@@ -1,4 +1,6 @@
 *{box-sizing:border-box}
+/* Keep native panning, including code panes. A rapid tap should never zoom the desk. */
+html,body,dialog{touch-action:pan-x pan-y}
 [hidden]{display:none!important}
 :root{--ink:#39324d;--edge:2.5px solid var(--ink);--shade:0 4px var(--ink);color:var(--ink);font:15px "Microsoft YaHei UI","PingFang SC",sans-serif;background:radial-gradient(#ded9f3 1.1px,transparent 1.4px) 0 0/19px 19px,#f6f3ff}
 body{width:min(1120px,94%);margin:0 auto;padding:clamp(12px,3vh,36px) 0}
@@ -202,7 +204,7 @@ article button,#acquire{flex-direction:column;gap:0}
 }
 @media(max-height:470px) and (max-width:850px){
   .stats{position:static;box-shadow:var(--shade)}
-  .scene{max-width:440px;margin:auto}
+  .scene{width:min(100%,440px);margin:auto}
   html{scroll-padding-top:10px}
 }
 #shop{display:grid;gap:18px;flex:1;align-content:start}
@@ -279,9 +281,21 @@ aside>.panel{flex:none}
   #roster h3{font-size:14px}
 }
 #roster .shortfall{display:block;font-size:12px;font-weight:bold;color:#a23c20}
+#roster .skillJump.owned{background:#e1f8f0;border-color:#8dcab7;color:#175c4c}
+#roster .skillJump.buyable{background:#ffe590;border-color:#b99849;color:#613f0a}
+#roster .skillJump{text-align:left;line-height:1.35}
 #perks{display:flex;flex-direction:column;max-height:455px;overflow:auto;scrollbar-width:thin}
 #perks article{flex:none;padding:13px 0;margin:0 14px}
-#perks h3{font-size:15px}
+#perks h3{font-size:15px;margin-top:3px}
+#perks article>div{min-width:0;overflow-wrap:anywhere}
+#perks article span{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 6px;background:#f1ebff;color:#654692}
+#perks .canLearn span{background:#ffe590;color:#624505}
+#perks .learned span{background:#d3f6e9;color:#245849}
+#perks .locked span{background:#eeeef4;color:#59556a}
+#perks .locked h3{color:#58506c}
+#perks .canLearn button{background:#ffe590}
+#perks .canLearn small,#perks .locked small{font-weight:700}
+#roleCount{font-size:14px;font-weight:700}
 #perks small{font-size:12px;color:#654692;line-height:1.55}
 #perks button{min-width:92px;padding:4px 7px;max-width:40%;overflow-wrap:anywhere}
 #perks button small{color:inherit}
@@ -306,7 +320,7 @@ aside>.panel{flex:none}
   #views{display:none}
   #dock.playing{display:grid;grid-template-columns:minmax(88px,2fr) repeat(5,minmax(44px,1fr));gap:2px;padding-inline:1px}
   #dock.playing button{max-width:none;min-height:52px;border-radius:10px}
-  #dock.playing button.current{background:#eee6ff;color:#583783}
+  #dock button.current{background:#eee6ff;color:#583783}
   #dock.playing #quickCode{font-size:13px;line-height:1.3}
   #dock.playing #quickCode svg{display:none}
   #dock.playing #quickPay{display:block;font-size:11px}
