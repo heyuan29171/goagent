@@ -18,7 +18,9 @@ const projects = [
 const power=i=>10**i;
 const minRank=i=>Math.min(15,8+i);
 const rankReady=()=>g.world>0||countAt(g.tier)>=minRank(g.tier);
-const target = (i,world=g.world) => world?worldGoals[world-1]*48600000:
+// All targets stay integral at 0.25% checkpoints.
+const starScale=[100,100,100,100,100,162,176,189,202,212,226,240];
+const target = (i,world=g.world) => world?worldGoals[world-1]*486000*starScale[world-1]:
   i?power(i)*minRank(i)*(240+75*i):0;
 const fee = i => net[i]*(200+100*i);
 const gross = () => crewStats().pay;
@@ -28,7 +30,7 @@ const ready = () => g.done >= target(g.tier);
 function testedPercent(){
   let tested=0;
   for(let i=0;i<=9;i++)if(participating(i)&&countAt(i)===40)tested++;
-  return Math.min(tested,5);
+  return Math.min(tested,senior(3)?5.5:5);
 }
 function advance(amount){
   if(!g.tier||amount<0)return;
@@ -39,8 +41,11 @@ function advance(amount){
   if(g.world){
     for(const pct of [20,40,50,60,80]){
       const checkpoint=goal/100*pct;
-      if(before<checkpoint&&g.done>=checkpoint&&specialized(pct===50?3:2)){
-        g.done=Math.min(goal,g.done+goal/100*(pct===50?testedPercent():1));
+      if(before>=checkpoint||g.done<checkpoint)continue;
+      if(pct===20&&(g.cache||senior(1)))g.done=Math.min(goal,g.done+goal/200*(g.cache+(g.cache===4?1:0)+(senior(1)?2:0)));
+      if(pct===50&&g.level===3)g.done=Math.min(goal,g.done+goal/50);
+      if(specialized(pct===50?3:2)){
+        g.done=Math.min(goal,g.done+goal/100*(pct===50?testedPercent():senior(2)?1.25:1));
       }
     }
   }
@@ -119,7 +124,7 @@ function updateLab(){
   }
   setFlag($("warp"),"hidden",!g.world||g.tech<10||ready());
   setFlag($("warp"),"disabled",g.free<60000||g.warps>=5);
-  setText($("warp"),g.warps>=5?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(specialized(4)&&g.idle?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +"+(specialized(4)?1:0.5)+"% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21");
+  setText($("warp"),g.warps>=5?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(specialized(4)&&g.idle?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +"+fmt(warpPermille()/10)+"% \u00b7 6\u4e07 Token \u00b7 \u5269 "+(5-g.warps)+" \u6b21");
   $("pair").classList.toggle("selected",!g.idle);
   $("idle").classList.toggle("selected",g.idle);
   setText($("explain"),g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002");
@@ -152,8 +157,8 @@ function compileBatch(live,count,time){
   g.charge-=count*25;
   g.compiles+=count;
   const seconds=count*compileSeconds();
-  advance(seconds*live.work);
-  const reward=BigInt(seconds)*live.pay;
+  advance(Math.floor(seconds*live.work));
+  const reward=BigInt(seconds*4)*live.pay/4n;
   g.cash+=reward;
   if(time>performance.now()-5000)recent.push({time,amount:reward});
   earnTokens(800*g.recycle*count);

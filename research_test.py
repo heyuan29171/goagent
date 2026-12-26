@@ -15,6 +15,8 @@ with sync_playwright() as w:
             const s=JSON.parse(localStorage.getItem(saveKey));for(const k in modelDefaults)delete s[k];localStorage.setItem(saveKey,JSON.stringify(s))}""")
         p.reload()
         assert p.evaluate("finished()&&g.epoch===0")
+        assert p.evaluate("g.done===target(9)&&g.version===11&&planTotal()===0")
+        p.evaluate("g.mesh=14;g.relay=14;g.incremental=14;draw()")
         p.tap("#modelLink")
         p.once("dialog",lambda d:d.dismiss())
         p.tap("#rebirth")
@@ -22,6 +24,7 @@ with sync_playwright() as w:
         p.once("dialog",lambda d:d.accept())
         p.tap("#rebirth")
         assert p.evaluate("g.epoch===1&&!g.agent&&g.cash===0n&&samples(g)===1&&JSON.parse(localStorage.getItem(saveKey+'.beforeRebirth')).victory")
+        assert p.evaluate("planTotal()===0&&blueprints()===0")
         assert p.evaluate("document.getElementById('models').scrollWidth<=document.getElementById('models').clientWidth")
         if width==390 and os.environ.get("LAB_PREVIEW"):
             p.screenshot(path=os.environ["LAB_PREVIEW"])

@@ -76,15 +76,15 @@ function earnTokens(amount){
   return gain;
 }
 const sourceNotes={
-  factory:"\u672c\u5730\u63a8\u7406 \u00b7 \u663e\u5361\u5f00\u5de5\uff0c\u6696\u6c14\u4e0b\u5c97\u3002",
-  keys:"每装机 20 级多产一倍基础量。\u63d0\u793a\u8bcd\u5956\u52b1 \u00b7 \u52a8\u624b\u624d\u6709\uff0c\u79bb\u7ebf\u4e0d\u8ba1\u3002",
-  cache:"每装机 20 级多产一倍基础量。\u63d0\u793a\u8bcd\u7f13\u5b58 \u00b7 \u8865\u5168\u65f6\u56de\u6536\uff0c\u79bb\u7ebf\u4e0d\u8ba1\u3002",
-  server:"\u4e91\u7aef\u63a8\u7406 \u00b7 \u79df\u6765\u7684\u7b97\u529b\u4e5f\u80fd\u503c\u591c\u73ed\u3002",
-  pool:"\u7b97\u529b\u6c60 \u00b7 \u6bcf 4 \u7ea7 Agent \u8d21\u732e\u4e00\u4efd\u7b97\u529b\u3002",
-  farm:"\u6279\u91cf\u63a8\u7406 \u00b7 \u4e00\u6279\u8bf7\u6c42\u4e00\u8d77\u8dd1\u3002",
-  recycle:"手动和托管编译都能回收。星际满仓后，结构化提取可将溢出量留给下一关。",
-  solar:"\u5149\u4f0f\u7b97\u529b \u00b7 \u628a\u9633\u5149\u53d8\u6210\u63a8\u7406\u9884\u7b97\u3002",
-  orbit:"\u5206\u5e03\u5f0f\u63a8\u7406 \u00b7 \u8fd9\u6b21\u771f\u4e0a\u5929\u4e86\u3002"
+  factory:"本地推理 · 满级后每次并行编译多推进 0.25 秒。",
+  keys:"每装机 20 级多产一份。星际每分钟自动回放键盘宏，每级推进 1 秒，满级再加 1 秒。",
+  cache:"每装机 20 级多产一份。星际到 20% 时读取缓存，每级推进 0.5%，满级再加 0.5%。",
+  server:"云端推理 · 每级让满额云任务多跑 1 秒。",
+  pool:"每 4 级在岗助手共享算力。每级让星际分布式推理多完成 10%。",
+  farm:"批量推理 · 每级让单次跃迁多推进项目的 0.1%。",
+  recycle:"编译产物可复用，每级让下次编译多推进 0.25 秒。托管和手动都生效。",
+  solar:"每级降低 5% 云租金，星际每工作 180 秒额外推进 1 秒。",
+  orbit:"每级扩容 35 份分布式推理，上限从 130 份升到 270 份。"
 };
 function renderSources(){
   const list=$("sources");
@@ -116,7 +116,7 @@ function renderSources(){
     row.querySelector("h3").textContent=s.name+(lv?" \u00b7 Lv."+lv:"");
     row.querySelector("b").textContent=(s.event?s.event+" +":"")+fmt(supplyAt(s,lv))+(lv<4?" \u2192 "+fmt(supplyAt(s,lv+1)):"")+(s.event?" Token":" Token/\u79d2");
     row.querySelector("p").textContent=!open?"\u9700\u8981 "+(s.at<=9?toolNames[s.at]:worlds[s.at-10][0]):
-      (gate?"\u4e0b\u4e00\u7ea7\u9700 "+gate:sourceNotes[s.id]);
+      sourceNotes[s.id]+(gate?" 下一级需 "+gate:"");
     button.disabled=!canBuySource(s);
     button.innerHTML=!open?"\u672a\u5f00\u653e":lv===4?"\u5df2\u6ee1\u7ea7":(lv?"\u5347\u7ea7":"\u89e3\u9501")+"<small>"+fmt(sourcePrice(s))+" \u5143</small>";
   });

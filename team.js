@@ -89,15 +89,15 @@ function delegatedSeconds(){
   if(specialized(8)){
     for(let i=0;i<8;i++)if(participating(i)&&countAt(i)>=10)delegates++;
   }
-  return Math.min(6,delegates);
+  return Math.min(6,delegates)+(senior(8)?1:0);
 }
 // A fixed tariff per world and research level, independent of savings.
 function cloudQuote(run){
-  const price=output(9)*4800n;
+  const price=output(9)*BigInt(4800-240*g.solar);
   const budget=g.cash-60n*run.pay;
   const cost=budget<0n?0n:budget>price?price:budget;
   const clients=specialized(0)?g.clients:0;
-  const seconds=14+clients+delegatedSeconds()+g.quant;
+  const seconds=14+clients+delegatedSeconds()+g.quant+2*g.relay+g.server+(senior(0)?1:0);
   const work=Number(BigInt(run.work*seconds)*cost/price);
   return {price,cost,work,seconds};
 }
@@ -110,9 +110,11 @@ function batchQuote(people){
     // One shard per active veteran level over ten. Never spend the warp or ticket reserve.
     let slots=0;
     for(let i=0;i<g.tier;i++)if(participating(i))slots+=Math.max(0,countAt(i)-10);
+    slots=Math.min(slots,130+35*g.orbit);
     const spare=Math.max(0,g.free-80000-60*people);
     const jobs=Math.min(slots,Math.floor(spare/240));
-    return {seconds:jobs/36,cost:jobs*240,slots};
+    // Shared workers fuse shards from the same context.
+    return {seconds:jobs*(100+15*g.mesh)*(10+g.pool)/36000,cost:jobs*240,slots};
   }
   const unit=8*people;
   const reserve=Math.max(60*people,g.epoch&&samples(g)?studyCost(g):0);
@@ -128,7 +130,10 @@ function runBatch(run,full){
 function campaignTick(run){
   g.cycle=(g.cycle+1)%180;
   if(g.cycle%60)return;
-  if(!g.cycle&&g.idle)reasoningStep(10);
+  // Replay recorded keyboard macros even when the player steps away.
+  if(g.keys)advance(run.work*(g.keys+(g.keys===4?1:0)));
+  if(!g.cycle&&g.solar&&!ready())advance(run.work*g.solar);
+  if(!g.cycle&&g.idle&&!ready())reasoningStep(10);
   if(g.cloud&&!ready()){
     const {cost,work}=cloudQuote(run);
     if(work){g.cash-=cost;advance(work);}
@@ -164,11 +169,12 @@ function workTick(time,full){
 function canAutoWarp(full){
   return g.idle&&specialized(4)&&g.world&&g.tech===10&&g.warps<5&&g.free>=60000+60*full.people;
 }
+const warpPermille=()=>(specialized(4)?10:5)+g.farm+(senior(4)?3:0);
 function useWarp(){
   if(!g.world||g.tech<10||ready()||g.free<60000||g.warps>=5)return;
   g.free-=60000;
   g.warps++;
-  advance(Math.ceil(target(g.tier)/(specialized(4)?100:200)));
+  advance(Math.ceil(target(g.tier)/1000*warpPermille()));
 }
 let currentTab="agents";
 function updateBadges(){
@@ -178,7 +184,7 @@ function updateBadges(){
   const abilities=perks.some(affordable);
   const fuel=g.agent&&(canTune()||sources.some(canBuySource));
   for(const [id,on] of Object.entries({shopTab:shop,agentsTab:agents,abilitiesTab:abilities,fuelTab:fuel,
-      shopLink:shop,deskLink:fuel,labLink:agents,skillLink:abilities,projectLink:g.agent&&(!$("acquire").disabled||ticketsReady()>0)})){
+      shopLink:shop,deskLink:fuel,labLink:agents,skillLink:abilities,projectLink:g.agent&&(!$("acquire").disabled||ticketsReady()>0||plans.some(([key])=>planAvailable(key)))})){
     $(id).classList.toggle("available",on);
     const title=on&&id==="projectLink"?($("acquire").disabled?"可交付工单":"项目可交付"):on?"\u6709\u53ef\u89e3\u9501\u6216\u5347\u7ea7\u7684\u9879\u76ee":"";
     if($(id).title!==title)$(id).title=title;

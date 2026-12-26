@@ -333,6 +333,16 @@ aside>.panel{flex:none}
   #views .warning:after{padding:0 3px}
   #views{gap:5px}
 }
+#engineering{margin:12px 14px;padding:12px;border:2px solid var(--ink);border-radius:15px;background:#f6f2ff}
+#engineering .planHead{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:bold}
+#planCount{color:#584688}
+#engineering p{font-size:13px;line-height:1.45;margin:4px 0}
+#engineering article{margin:0;padding:9px 0;gap:8px;justify-content:space-between}
+#engineering h3{font-size:15px}
+#engineering button{padding:6px;min-width:90px;display:flex;flex-direction:column;gap:2px;font-size:13px;background:#a8f2d7}
+#engineering button:disabled{background:#e8e5f0}
+#engineering small{font-size:12px}
+#planStatus{color:#534384;font-weight:bold}
 #modelLink,#nextUniverse,#rebirth{justify-content:center;width:100%;background:#e5d9ff;min-height:46px;margin-bottom:14px}
 #modelLink.available,#rebirth:not(:disabled){background:#ffe484}
 #models{width:510px;max-height:88vh;max-height:88dvh;overflow-y:auto;padding-bottom:0;--base:#e5d9ff;--button:#b5f2dd}

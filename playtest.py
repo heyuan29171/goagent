@@ -260,15 +260,25 @@ with sync_playwright() as w:
  Object.assign(old,{version:7,done:worldGoals[11]*10300000,victory:false});
  localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/2&&g.version===10")
+ assert p.evaluate("g.done===target(9)/2&&g.version===11")
  p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
  Object.assign(old,{version:8,done:worldGoals[11]*23300000});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/2&&g.version===10")
+ assert p.evaluate("g.done===target(9)/2&&g.version===11")
  p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
  Object.assign(old,{version:9,done:worldGoals[11]*11650000});localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
  p.reload()
- assert p.evaluate("g.done===target(9)/4&&g.version===10")
+ assert p.evaluate("g.done===target(9)/4&&g.version===11")
+ p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));
+ Object.assign(old,{version:10,done:worldGoals[11]*24300000});
+ localStorage.setItem("goagent.v1",JSON.stringify(old))}""")
+ p.reload()
+ assert p.evaluate("g.version===11&&g.done===target(9)/2&&blueprints()===38")
+ assert p.is_visible("#engineering")
+ click("plan-mesh")
+ assert p.evaluate("planTotal()===1")
+ p.reload()
+ assert p.evaluate("g.done===target(9)/2&&blueprints()===38&&g.mesh===1")
  p.evaluate("()=>{advance(target(9));draw()}")
  click("acquire")
  assert p.evaluate("g.victory")
@@ -302,7 +312,7 @@ with sync_playwright() as w:
  tap("viewCode");tap("runCode");tap("exitViewer")
  p.evaluate("()=>{Object.assign(g,{orbit:4,tech:10,free:120000,victory:false,done:0});draw()}")
  click("warp")
- assert p.evaluate("g.free===60000&&g.warps===1&&g.done===target(9)/100")
+ assert p.evaluate("g.free===60000&&g.warps===1&&g.done===target(9)/1000*14")
  # All three manual inputs share the same clock, including the specialty action.
  p.evaluate("()=>{g.reasonSteps=0;g.done=target(9)/10;g.free=40000;draw()}")
  tap("skillLink")

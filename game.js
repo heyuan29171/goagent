@@ -2,8 +2,8 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const host=typeof gameHost==="undefined"?null:gameHost;
-const initial = {...modelDefaults,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
-  continues:0,version:10,cloud:true,cycle:0,tickets:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
+const initial = {...modelDefaults,relay:0,incremental:0,mesh:0,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
+  continues:0,version:11,cloud:true,cycle:0,tickets:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
@@ -68,7 +68,12 @@ try {
     data.done=Math.round(data.done/(worldGoals[data.world-1]*46600000)*target(data.tier,data.world));
   }
   if(saved&&saved.version<10&&data.orders)data.clients=Math.min(6,data.tier+data.world);
-  data.version=10;
+  if(saved&&saved.version===10&&data.world>=6&&data.world<=worlds.length){
+    const old=worldGoals[data.world-1]*48600000;
+    data.done=Math.round(data.done/old*target(9,data.world));
+  }
+  data.version=11;
+  for(const [key] of plans)if(!Number.isInteger(data[key])||data[key]<0||data[key]>14)data[key]=0;
   if(data.review&&data.tier===9&&data.done>=reviewGoal(target(9,data.world)))data.done=target(9,data.world);
   data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;
   data.bank=0;
@@ -201,6 +206,7 @@ function draw(){
   $("quickCode").classList.toggle("promptMode",prompt);
   setText($("pluginTech"),prompt?"\u63d0\u793a\u8bcd\u6a21\u677f \u00b7 \u628a\u6574\u6bb5\u9700\u6c42\u538b\u6210\u4e24\u4e2a\u5b57\u3002":
     ["\u4ee3\u7801\u7247\u6bb5 \u00b7 \u5c11\u6572\u51e0\u6b21\u952e\u3002","\u8bed\u6cd5\u6811\u5206\u6790 \u00b7 \u62ec\u53f7\u4ea4\u7ed9\u63d2\u4ef6\u3002","\u667a\u80fd\u91cd\u6784 \u00b7 \u53d8\u91cf\u540d\u7ec8\u4e8e\u80fd\u770b\u61c2\u4e86\u3002","\u667a\u80fd\u91cd\u6784\u5df2\u542f\u7528\u3002"][g.level]);
+  if(g.level>=2)setText($("pluginTech"),(g.level<3?"升至三级":"智能重构已启用")+" · 星际项目到 50% 时自动消除重复代码，推进 2%。");
   showProfit(performance.now());
   const rate=clickPay();
   setText($("cash"),wallet());
@@ -225,6 +231,7 @@ function draw(){
   setText($("count"),"\u624b\u5199 "+fmt(g.clicks-g.continues)+" \u884c \u00b7 AI "+fmt(g.bonus+g.continues)+" \u884c \u00b7 Agent "+fmt(g.worked)+" \u884c"+
     (prompt?" \u00b7 \u5df2\u53d1\u201c\u7ee7\u7eed\u201d "+fmt(g.continues)+" \u6b21":""));
   updateLab();
+  renderEngineering();
   showTeam();
   setText($("quickPay"),"+"+fmt(rate));
   for(const id of ["labLink","skillLink","projectLink"])setFlag($(id),"hidden",!g.agent);
@@ -336,6 +343,7 @@ function restartGame(reborn=false){
 }
 bindResearch();
 bindLab();
+bindEngineering();
 bindViewer();
 bindChat();
 bindTeam();

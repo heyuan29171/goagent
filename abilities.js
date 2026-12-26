@@ -26,7 +26,7 @@ const perks=[...collaboration,...specialties.map(([key,name,text],i)=>({
 }))];
 const specialized=i=>participating(i)&&g[specialties[i][0]];
 const reviewGoal=goal=>Math.ceil(goal/100*94);
-const reuse=(oldGoal,newGoal)=>Math.min(Math.floor(oldGoal/4),Math.floor(newGoal/100*6));
+const reuse=(oldGoal,newGoal)=>Math.min(Math.floor(oldGoal/4),Math.floor(newGoal/100*(senior(7)?7:6)));
 function previewEffect(i){
   if(!participating(i))return "\u5f85\u673a \u00b7 \u63a5\u5165\u540e\u751f\u6548";
   const live=crewStats(g.free+g.tokens+production());
@@ -37,7 +37,7 @@ function previewEffect(i){
     case 3:return countAt(g.tier)>=40?"\u4e3b\u529b\u5df2\u6ee1\u7ea7\uff0c\u6298\u6263\u9002\u7528\u4e8e\u5176\u4ed6\u5de5\u5177":countAt(g.tier)<4?"\u4ece 4 \u7ea7\u5347\u5230 5 \u7ea7\u5f00\u59cb\u6253\u6298":"\u4e3b\u529b\u4e0b\u6b21\u5347\u7ea7\u7701 "+fmt(upgradeCost(g.tier)*40n/100n)+" \u5143";
     case 4:return "\u7a33\u5b9a\u4ea7\u91cf +"+inventoryBoost(rawProduction())+" Token/\u79d2";
     case 5:return "手动最多推进 8% · 托管最多推进 5%";
-    case 6:return "两次编译可推进 "+fmt(live.work*(g.idle?6:10))+" 格";
+    case 6:return "两次编译可推进 "+fmt(live.work*(2*compileSeconds()+4))+" 格";
     case 7:return g.tech<10?"\u4e0b\u6b21\u5fae\u8c03\u8282\u7701 "+fmt(trainingPrice()/2)+" Token":"\u4e0b\u4e2a\u9879\u76ee\u81ea\u52a8\u8bfb\u53d6\u65e7\u6210\u679c";
     case 8:return "可分派给基础 Agent 到 Kiwi Code CLI 的工具";
     case 9:return "\u5f53\u524d\u9879\u76ee\u6700\u591a\u514d\u5ba1 "+fmt(target(g.tier)-reviewGoal(target(g.tier)))+" \u683c";
@@ -45,14 +45,21 @@ function previewEffect(i){
 }
 const compileLimit=()=>specialized(6)?50:25;
 const routePercent=()=>specialized(8)?45:25;
-const compileSeconds=()=>g.idle?(specialized(6)?3:1):(specialized(6)?5:3);
+const compileSeconds=()=>(g.idle?(specialized(6)?3:1):(specialized(6)?5:3))+g.recycle/4+g.incremental/2+(senior(6)?0.5:0)+(g.factory===4?0.25:0);
+const mentorNotes=[
+  "满额云任务再加 1 秒","缓存命中时再推进 1%","每次日志重放多推进 0.25%",
+  "满员测试上限升至 5.5%","每次跃迁再推进 0.3%","每次推理再推进 0.2%",
+  "每次编译多推进 0.5 秒","成果复用上限升到 7%","满额路由再分担 1 秒"
+];
+const senior=i=>countAt(i)>=30&&specialized(i);
+const thoughtPermille=manual=>(manual?16:10)+(senior(5)?2:0);
 function reasoningStep(steps=1){
   if(!specialized(5)||ready()||g.reasonSteps>=50)return;
   const prev=Math.floor(g.reasonSteps/10);
   g.reasonSteps=Math.min(50,g.reasonSteps+steps);
   if(Math.floor(g.reasonSteps/10)>prev){
-    advance(Math.floor(target(g.tier)/100*(steps===1?1.6:1)));
-    if(steps===1)notify("\u63a8\u7406\u5b8c\u6210 \u00b7 \u9879\u76ee +1.6% \u00b7 \u5269 "+(5-Math.floor(g.reasonSteps/10))+" \u6b21");
+    advance(Math.floor(target(g.tier)/1000*thoughtPermille(steps===1)));
+    if(steps===1)notify("\u63a8\u7406\u5b8c\u6210 \u00b7 \u9879\u76ee +"+fmt(thoughtPermille(true)/10)+"% \u00b7 \u5269 "+(5-Math.floor(g.reasonSteps/10))+" \u6b21");
   }
 }
 function specialtyNote(i){
@@ -126,7 +133,8 @@ function renderAbilities(){
     const reason=prerequisite(p);
     card.style.order=p.slots?k:20-i;
     setText(card.querySelector("h3"),p.slots?p.name:toolNames[i]+" \u00b7 "+p.name);
-    setText(card.querySelector("p"),p.text);
+    const mentor=mentorNotes[i];
+    setText(card.querySelector("p"),p.text+(mentor?" "+(senior(i)?"导师生效":"专精 + Lv.30")+" · "+mentor+"。":""));
     const note=card.querySelector("small");
     if(owned)setText(note,p.slots?"\u6c38\u4e45\u89e3\u9501":specialtyNote(i));
     else if(p.slots){

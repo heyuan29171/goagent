@@ -67,6 +67,10 @@
 <div class="offerRow"><div><h3 id="offer"></h3><p id="upgradeInfo"></p></div><button id="acquire"></button></div>
 <button id="showBuild" hidden>查看并运行代码</button>
 <button id="nextUniverse" hidden>进入自研实验室</button>
+<div id="engineering" hidden>
+<div class="planHead">星际工程 <b id="planCount"></b></div>
+<p id="planHint"></p><div id="planRows"></div><p id="planStatus"></p><p id="planReward"></p>
+</div>
 <div id="cloudPanel" hidden>
 <label><input id="cloud" type="checkbox"> 租用云算力</label>
 <b id="cloudTimer"></b>
@@ -150,6 +154,7 @@
 <button id="rebirth"></button></div>
 </dialog>
 <script src="research.js"></script>
+<script src="engineering.js"></script>
 <script src="lab.js"></script>
 <script src="team.js"></script>
 <script src="abilities.js"></script>

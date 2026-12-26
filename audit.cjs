@@ -27,7 +27,7 @@ earnTokens=amount=>{
   }
   return gain;
 };
-return {sources,perks,manualAction,crewStats,production,ready,rankReady,fee,packSize,
+return {plans,buildPlan,planTotal,sources,perks,manualAction,crewStats,production,ready,rankReady,fee,packSize,
   affordable,buyAbility,canBuySource,buySource,upgrade,upgradeCost,participating,
   minRank,canTune,tune,finished,stage,quote,tick,settleAway,trainModel,samples,studyTime,
   reset(stats){usage=stats;g={...initial,reduced:true};lastManual=-Infinity;next=1000;recent.length=0;return g}}
@@ -35,7 +35,7 @@ return {sources,perks,manualAction,crewStats,production,ready,rankReady,fee,pack
 const sim=load(dom,{now:()=>now},()=>({matches:true}),noop,noop,noop,{getItem:()=>null,setItem:noop});
 function play(mode,omit='',record=false){
   now=0;
-  const usage={keys:0,cache:0,recycles:0,recovered:0,compressed:0,lost:0};
+  const usage={keys:0,cache:0,recycles:0,recovered:0,compressed:0,lost:0,builds:[]};
   const g=sim.reset(usage),events=[],buys={},stages=[],seen={},metrics={starved:0,work:0,presses:0,seconds:0,usage};
   const mark=(key,amount=1)=>{buys[key]=(buys[key]||0)+amount};
   function event(key){
@@ -53,6 +53,11 @@ function play(mode,omit='',record=false){
     event(id);
   }
   function step(ms){
+    if(mode.timing&&g.world&&ms>1000){
+      for(let i=0;i<ms;i+=1000)step(Math.min(ms-i,1000));
+      return;
+    }
+    if(mode.timing&&g.world&&sim.ready())metrics.waiting=(metrics.waiting||0)+ms/1000;
     now+=ms;
     sim.tick();
     if(g.cash<0n||g.free<0||g.tokens<0||!Number.isSafeInteger(g.done))throw Error('invalid state');
@@ -72,8 +77,10 @@ function play(mode,omit='',record=false){
   if(omit!=='factory')source(sim.sources[0]);
   const townEnd=()=>!g.world&&g.tier<9;
   let stageStart=now,visits=0,firstRank=null,lastRank=null,lastPurchase=now;
+  let boughtAt=now;
+  metrics.longestGap=0;
   const maxed=()=>g.level===3&&g.tech===10&&sim.sources.every(s=>g[s.id]===4)
-    &&sim.perks.every(p=>g[p.key])&&sim.crewStats().people===400;
+    &&sim.planTotal()===42&&sim.perks.every(p=>g[p.key])&&sim.crewStats().people===400;
   const {town,space,taps}=mode;
   while(!sim.finished()&&now<140000000){
     const wait=g.world?space:town;
@@ -107,7 +114,20 @@ function play(mode,omit='',record=false){
         mark('rank'+i);event('rank'+i);
       }
     }
-    if(g.cash<wallet)lastPurchase=now;
+    if(g.world>=6){
+      const choices=sim.plans.map(([key])=>key).filter(k=>omit!==k&&g[k]<14);
+      while(choices.length&&sim.planTotal()<(mode.limit??42)){
+        choices.sort((a,b)=>(a===mode.first?-1:g[a])-(b===mode.first?-1:g[b]));
+        if(!sim.buildPlan(choices[0]))break;
+        usage.builds.push(now/1000);
+        mark(choices[0]);event("plan-"+choices[0]);
+        if(g[choices[0]]===14)choices.shift();
+      }
+    }
+    if(g.cash<wallet){
+      metrics.longestGap=Math.max(metrics.longestGap,(now-boughtAt)/1000);
+      lastPurchase=boughtAt=now;
+    }
     if(!metrics.maxedAt&&maxed()){
       metrics.maxedAt=now/1000;
       metrics.maxedWorld=g.world;
@@ -126,6 +146,7 @@ function play(mode,omit='',record=false){
     }
   }
   metrics.seconds=sim.finished()?now/1000:null;
+  metrics.longestGap=Math.max(metrics.longestGap,(now-boughtAt)/1000);
   return {metrics,buys,stages,seen,events,stopped:sim.stage()};
 }
 const profiles=[
@@ -133,7 +154,32 @@ const profiles=[
   {name:'hands',town:10,space:30,taps:6,tech:10},
   {name:'awayFromKeyboard',town:60,space:300,taps:0,tech:10}
 ];
-if(process.argv.includes('--trace')){
+if(process.argv.includes('--plans')){
+  for(const mode of profiles){
+    for(const first of [undefined,'relay','incremental','mesh']){
+      const full=play({...mode,first,timing:true}).metrics;
+      const last=play({...mode,first,timing:true,limit:41}).metrics;
+      assert(full.maxedAt&&full.seconds&&last.seconds);
+      console.log(mode.name,first||'balanced',full.seconds,full.longestGap,
+        'last blueprint work saved',last.seconds-full.seconds+full.waiting-last.waiting);
+    }
+  }
+}else if(process.argv.includes('--timing')){
+  for(const period of [240,300,360]){
+    const mode={...profiles[2],timing:true,space:period};
+    const run=key=>{
+      const {metrics,stages}=play(mode,key);
+      const town=stages.slice(0,10).reduce((sum,stage)=>sum+stage.duration,0);
+      return [metrics.seconds,town,metrics.seconds-town-metrics.waiting-66,metrics.waiting];
+    };
+    const base=run('');
+    console.log('period, key, total, town, space work, waiting');
+    console.log(period,'base',...base);
+    for(const key of ['server','solar','recycle','incremental','rank3','rank6']){
+      console.log(period,key,...run(key).map((n,i)=>n-base[i]));
+    }
+  }
+}else if(process.argv.includes('--trace')){
   console.log(JSON.stringify(play(profiles[0],'',true)));
 }else if(process.argv.includes('--sweep')){
   for(const town of [8,12,15,20,30]){
@@ -152,6 +198,13 @@ if(process.argv.includes('--trace')){
     const base=play(mode);
     assert.equal(base.stages.length,22);
     assert(base.metrics.maxedAt>0);
+    assert.equal(base.metrics.maxedWorld,12);
+    assert(base.metrics.seconds-base.metrics.maxedAt<=1800);
+    assert(base.metrics.longestGap<=1800);
+    const buildTimes=base.metrics.usage.builds;
+    assert.equal(buildTimes.length,42);
+    const gaps=buildTimes.slice(1).map((t,i)=>t-buildTimes[i]);
+    console.log('ENGINEERING',mode.name,'longest gap',Math.max(...gaps),'simultaneous',gaps.filter(x=>x===0).length);
     console.log('AFTER_MAX',mode.name,base.metrics.seconds-base.metrics.maxedAt);
     console.log('BASE',mode.name,JSON.stringify(base.metrics),JSON.stringify(base.seen),JSON.stringify(base.buys));
     console.log('TOWN',mode.name,base.stages.slice(0,10).map(s=>[s.duration,s.firstRank,s.lastRank].join('/')).join(' '));
@@ -162,7 +215,7 @@ if(process.argv.includes('--trace')){
       const r=play({...mode,tech},key);
       return r.metrics.seconds===null?'timeout@'+r.stopped:r.metrics.seconds-base.metrics.seconds;
     };
-    const keys=['plugin3',...sim.sources.map(s=>s.id),...sim.perks.map(p=>p.key),...Array.from({length:10},(_,i)=>'rank'+i)];
+    const keys=['plugin3',...sim.plans.map(([key])=>key),...sim.sources.map(s=>s.id),...sim.perks.map(p=>p.key),...Array.from({length:10},(_,i)=>'rank'+i)];
     for(const key of keys)console.log('SKIP',mode.name,key,delta(key));
     if(mode.name==='idle'){
       for(const s of sim.sources)console.log('CAP',s.id,[2,3,4].map(k=>delta(s.id+':'+k)).join(' '));

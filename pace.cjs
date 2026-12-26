@@ -15,7 +15,7 @@ const context = vm.createContext({
   setTimeout(){},clearTimeout(){},setInterval(){},
   localStorage:{getItem(){return null},setItem(){}}
 });
-const code=['research.js','lab.js','team.js','abilities.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js']
+const code=['research.js','engineering.js','lab.js','team.js','abilities.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js']
   .map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const sim=vm.runInContext(`(()=>{${code}
   // Advance real transactions without rendering thousands of offscreen frames.
@@ -26,7 +26,7 @@ const sim=vm.runInContext(`(()=>{${code}
     $("burst").hidden=g.tier<6;
     showProfit(performance.now());
   };
-  return {deliverTickets,cloudQuote,sources,buySource,production,availableSource,sourceGate,sourcePrice,sourceRate,migrateSources,tune,batchQuote,packSize,
+  return {plans,blueprints,buildPlan,planTotal,deliverTickets,cloudQuote,sources,buySource,production,availableSource,sourceGate,sourcePrice,sourceRate,migrateSources,tune,batchQuote,packSize,
   upgrade,minRank,crewStats,dps,perks,buyAbility,participating,workTick,ready,upgradeCost,target,reviewGoal,
   trainingPrice,worlds,finished,scale,settleAway,output,advance,trainModel,modelLevel,samples,validModel,
   resetClock:t=>{lastManual=-Infinity;next=t;currentTab="fuel"},
@@ -35,7 +35,7 @@ const sim=vm.runInContext(`(()=>{${code}
 }})()`,context);
 const {tick,draw,fee,net,state,sources,buySource,production,availableSource,sourcePrice,sourceRate,migrateSources}=sim;
 function improveSupply(g){
-  const options=sources.filter(s=>!s.event&&availableSource(s)&&!sim.sourceGate(s)&&sourceRate(s)&&g[s.id]<4);
+  const options=sources.filter(s=>(!s.event||g.world&&production()>crewStats().people)&&availableSource(s)&&!sim.sourceGate(s)&&sourceRate(s)&&g[s.id]<4);
   options.sort((a,b)=>sourcePrice(a)/sourceRate(a)-sourcePrice(b)/sourceRate(b));
   if(options.length)buySource(options[0]);
 }
@@ -89,6 +89,7 @@ for(const route of routes){
     tick();
     elapsed++;
     if(g.epoch)studyWhenReady(g);
+    if(g.level===2&&g.cash>=90n)nodes.plugin.onclick();
     if(!active && g.tier>=3&&!g.idle)nodes.idle.onclick();
     if(active){
       tapPair();
@@ -165,6 +166,7 @@ for(const route of cycles?routes:[...routes,'bulk','noCloud','unlimited','ticket
         for(let k=9;k>=0;k--)while(upgrade(k,10)){}
       }
       sim.tune();
+      while(g.world>=6&&sim.planTotal()<42&&sim.buildPlan(sim.plans[sim.planTotal()%3][0])){}
       const candidates=[9,8,7,6,5,4,3,2,1]
         .filter(i=>participating(i)&&g['rank'+i]<40);
       candidates.sort((a,b)=>Number(sim.upgradeCost(a))/dps(a,1)-Number(sim.upgradeCost(b))/dps(b,1));
@@ -212,6 +214,39 @@ for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   }
 }
 console.log('40 offline comparisons passed');
+{
+  const g=Object.assign(state(),{world:5,tier:9,rank9:40,tech:10,cash:10n**30n});
+  assert(!sim.buildPlan('relay'));
+  g.world=6;
+  assert.equal(sim.blueprints(),1);
+  const cash=g.cash;
+  g.cash=0n;
+  assert(!sim.buildPlan('relay'));
+  g.cash=cash;
+  assert(sim.buildPlan('relay'));
+  const paid=g.cash;
+  assert(paid<cash&&!sim.buildPlan('mesh')&&!sim.buildPlan('relay'));
+  assert.equal(g.cash,paid);
+  g.done=sim.target(9)/100*38-1;
+  assert.equal(sim.blueprints(),1);
+  sim.advance(1);
+  assert.equal(sim.blueprints(),2);
+  sim.advance(sim.target(9));
+  assert.equal(sim.blueprints(),6);
+  nodes.acquire.onclick();
+  assert.equal(sim.blueprints(),7);
+  assert.equal(sim.planTotal(),1);
+  g.world=12;
+  g.done=sim.target(9)/100*87;
+  for(const [key] of sim.plans){
+    while(sim.buildPlan(key)){}
+    assert.equal(g[key],14);
+    assert(!sim.buildPlan(key));
+  }
+  assert.equal(sim.planTotal(),42);
+  assert.equal(g.done,sim.target(9)/100*90);
+  console.log('Blueprint thresholds, carry-over, affordability and limits passed');
+}
 // A large wallet must not skip the entire production chain on unlock.
 for(const s of sources){
   const g=Object.assign(state(),{cash:10n**28n,tier:Math.min(s.at,9),world:Math.max(0,s.at-9)});
@@ -263,7 +298,8 @@ for(const ticks of [59,60,61,121,720]){
 for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
   const seed={...state(),tier:9,world:12,rank9:40,rank6:4,rank4:5,
     gateway:true,tech:10,idle:true,split:true,inventory:true,review:true,
-    reason:true,trace:true,tests:true,orders:true,extract:true,route:true,clients:6,recycle:2,orbit:4,free:50000,charge:13};
+    reason:true,trace:true,tests:true,orders:true,extract:true,route:true,clients:6,recycle:2,orbit:4,free:50000,charge:13,
+    keys:4,cache:4,farm:4,server:4,solar:4,pool:4,mesh:10,relay:10,incremental:10,level:3};
   const run=Object.assign(state(),seed),full=crewStats();
   for(let t=0;t<ticks;t++)sim.workTick(-Infinity,full);
   const slept=Object.assign(state(),seed);
@@ -324,7 +360,7 @@ for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
   assert.equal(g.done,5*Math.floor(goal/100*1.6));
   const before=g.done;
   for(let j=0;j<3;j++)nodes.burst.onclick();
-  assert.equal(g.done-before,6*crewStats().work);
+  assert.equal(g.done-before,6.5*crewStats().work);
   assert.equal(g.charge,0);
   g.done=sim.reviewGoal(goal)-1;
   assert(!sim.ready());
