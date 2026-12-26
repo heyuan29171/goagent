@@ -31,7 +31,7 @@ earnTokens=amount=>{
   }
   return gain;
 };
-return {plans,buildPlan,planTotal,sources,perks,prerequisite,target,reviewPercent,cloudQuote,batchQuote,trainingPrice,workTick,warpLimit,contextLimit,canaryPercent,autoBatchSize,shardPercent,libraryPermille,retrySeconds,
+return {netFiveSeconds,pack,tokenReserve,capacity,plans,buildPlan,planTotal,sources,perks,prerequisite,target,reviewPercent,cloudQuote,batchQuote,trainingPrice,workTick,warpLimit,contextLimit,canaryPercent,autoBatchSize,shardPercent,libraryPermille,retrySeconds,
   loadState:(s,key)=>{paidRole=key;return g={...s}},manualAction,crewStats,production,ready,rankReady,fee,packSize,
   affordable,buyAbility,canBuySource,buySource,upgrade,upgradeCost,participating,
   minRank,canTune,tune,finished,stage,quote,tick,settleAway,trainModel,samples,studyTime,

@@ -115,6 +115,7 @@ function collectOverflow(amount){
   if(g.world&&amount>0&&contextLimit())g.contextTokens=Math.min(contextLimit(),g.contextTokens+amount);
 }
 // Batch jobs only use earned tokens beyond a minute of full operation.
+const tokenReserve=people=>Math.max(60*people,researchReserve());
 function batchQuote(people){
   if(g.world){
     // One shard per active veteran level over ten. Never spend the warp or ticket reserve.
@@ -127,7 +128,7 @@ function batchQuote(people){
     return {seconds:jobs*(100+15*g.mesh)*(10+g.pool)*(100+shardPercent())/3600000,cost:jobs*240,slots};
   }
   const unit=8*people;
-  const reserve=Math.max(60*people,g.epoch&&samples(g)?studyCost(g):0);
+  const reserve=tokenReserve(people);
   const paid=people?Math.max(0,Math.min(localLimit(),Math.floor((g.free-reserve)/unit))):0;
   return {seconds:paid+(specialized(4)?Math.floor(paid/3):0),cost:paid*unit};
 }
@@ -155,16 +156,21 @@ function campaignTick(run){
     if(work){g.cash-=cost;advance(work);}
   }
 }
+// Manual packs are prepaid. Count their cost only as the Agent uses them.
+// Platform editions can exempt any free trial portion of this same stock.
+function spendTokens(count){
+  const used=Math.min(g.tokens,count);
+  g.tokens-=used;
+  g.free-=count-used;
+  return used;
+}
 function workTick(time,full){
   const stock=g.free+production(),cap=capacity();
   collectOverflow(stock-cap);
   g.free=Math.min(cap,stock);
   const run=g.free+g.tokens>=full.people?full:crewStats(g.free+g.tokens);
   if(!run.people)return 0n;
-  const local=Math.min(g.free,run.people);
-  const paid=run.people-local;
-  g.free-=local;
-  g.tokens-=paid;
+  const paid=spendTokens(run.people);
   g.cash+=run.pay;
   if(time>performance.now()-5000)recent.push({time,amount:run.pay-BigInt(paid)});
   if(g.tier>=6&&!ready()&&g.charge<compileLimit())g.charge++;
@@ -183,7 +189,7 @@ function workTick(time,full){
   return run.pay;
 }
 function canAutoWarp(full){
-  return autoWarp()&&g.world&&g.tech===10&&g.warps<warpLimit()&&g.free>=60000+60*full.people;
+  return autoWarp()&&g.world&&g.tech===10&&g.warps<warpLimit()&&g.free>=60000+tokenReserve(full.people);
 }
 const warpPermille=()=>(specialized(4)?10:5)+g.farm+(senior(4)?3:0);
 function useWarp(){
@@ -431,7 +437,7 @@ function showTeam(){
   setText($("tuneHint"),g.tech>=10?"":g.tech>=trainingLimit()?
     "\u661f\u9645 "+(Math.floor(g.tech/2)+1)+" \u5f00\u653e\u4e0b\u4e24\u7ea7":"\u5f53\u524d\u53ef\u7814\u53d1\u81f3 Lv."+trainingLimit());
   setButton($("train"),g.tech>=10?"已满级":"研发",g.tech<10?fmt(trainingPrice())+" Token":"");
-  setText($("researchInfo"),"\u53ef\u7528\u4e8e\u7814\u53d1\u7684 Token "+fmt(g.free)+" / "+fmt(capacity())+" \u00b7 \u53e6\u6709 "+fmt(g.tokens)+" Token \u6765\u81ea\u8d2d\u4e70\uff0c\u4ec5\u4f9b Agent \u4f7f\u7528\u3002");
+  setText($("researchInfo"),"研发 Token "+fmt(g.free)+" / "+fmt(capacity())+" · 手动购买 "+fmt(g.tokens)+" Token，Agent 优先消耗。");
   if(tab==="agents")renderRanks(full);
   if(tab==="abilities")renderAbilities();
 }

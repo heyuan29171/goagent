@@ -168,9 +168,12 @@ function changeCash(amount){
   g.cash+=amount;
   recent.push({time:performance.now(),amount});
 }
-function showProfit(now){
+function netFiveSeconds(now){
   while(recent.length&&recent[0].time<=now-5000)recent.shift();
-  const total=recent.reduce((sum,event)=>sum+event.amount,0n);
+  return recent.reduce((sum,event)=>sum+event.amount,0n);
+}
+function showProfit(now){
+  const total=netFiveSeconds(now);
   const mean=Number(total)/5;
   const value=(total>0?"+":"")+(Math.abs(mean)>=10000?fmt(mean):mean.toFixed(1));
   const node=$("profit");

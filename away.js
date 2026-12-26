@@ -7,6 +7,7 @@ function settleAway(ms){
   let left=Math.floor(elapsed/2000);
   g.awayPart=elapsed%2000;
   const full=crewStats(),prod=production(),before=g.worked;
+  if(!full.people)return 0;
   function credit(run,n){
     if(g.tier&&!ready())g.cycle+=n;
     if(g.tier>=6&&!ready()&&g.charge<compileLimit()){
@@ -24,6 +25,8 @@ function settleAway(ms){
     if(!prod&&!g.tokens&&!g.free)break;
     // Batch only until the tick before a queue or inventory event.
     let batch=left;
+    // Never straddle the tick where an Agent switches to produced Token.
+    if(g.tokens)batch=Math.min(batch,Math.floor(g.tokens/full.people));
     if(g.tier&&!ready()){
       batch=Math.min(batch,59-g.cycle%60);
       if(!g.world)batch=Math.min(batch,Math.ceil((target(g.tier)-g.done)/full.work)-1);
@@ -38,14 +41,23 @@ function settleAway(ms){
       const size=autoBatchSize();
       if(size)batch=Math.min(batch,25*size-1-g.charge);
       if(autoWarp()&&g.world&&g.tech===10&&g.warps<warpLimit()){
-        const need=60000+60*full.people-g.free;
+        const need=60000+tokenReserve(full.people)-g.free;
+        const growth=prod-(g.tokens?0:full.people);
         if(need<=0)batch=0;
-        else if(prod>full.people)batch=Math.min(batch,Math.ceil(need/(prod-full.people))-1);
+        else if(growth>0)batch=Math.min(batch,Math.ceil(need/growth)-1);
       }
     }
     if(batch<=0){
       workTick(-Infinity,full);
       left--;
+      continue;
+    }
+    if(g.tokens){
+      const stock=g.free+batch*prod,cap=capacity();
+      collectOverflow(stock-cap);
+      g.free=Math.min(cap,stock);
+      spendTokens(batch*full.people);
+      credit(full,batch);
       continue;
     }
     const demand=Math.max(0,full.people-prod);

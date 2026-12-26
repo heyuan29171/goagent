@@ -9,6 +9,8 @@ const modelLevel=s=>s.distill+s.quant+s.inference;
 // Past runs completed every milestone. Reserve the current sample until deployment.
 const samples=s=>s.epoch?(s.epoch-1)*3+1+Number(s.tier>=4)+Number(s.world>0)-modelLevel(s):0;
 const studyCost=s=>[0,120,1200][modelLevel(s)%3];
+// A queued model has already paid its fee. Do not hold that fee twice.
+const researchReserve=()=>g.epoch&&!g.training&&samples(g)>0?studyCost(g):0;
 const studyTime=s=>[60,180,600][modelLevel(s)%3];
 function validModel(s){
   return Object.keys(modelDefaults).every(k=>Number.isSafeInteger(s[k])&&s[k]>=0)
@@ -34,22 +36,57 @@ function trainModel(id){
   }
   return true;
 }
-function rebirth(){
-  if(!finished()||g.epoch>=6||g.training)return;
+const rebirthQuestion="\u672c\u8f6e\u8d44\u91d1\u3001Token\u3001\u56e2\u961f\u3001\u9879\u76ee\u548c\u4ee3\u7801\u5c06\u6e05\u7a7a\u3002\u4fdd\u7559\u5df2\u90e8\u7f72\u6a21\u578b\u3001\u672a\u7528\u6837\u672c\u548c\u52a8\u753b\u8bbe\u7f6e\u3002";
+let rebirthPending=false,rebirthError="";
+function askRebirth(){
+  // A WebView can suppress window.confirm entirely. Keep cancel as the default action.
+  const check=document.createElement("dialog");
+  check.id="rebirthCheck";
+  check.setAttribute("aria-labelledby","rebirthTitle");
+  check.setAttribute("aria-describedby","rebirthWarning");
+  check.innerHTML='<h2 id="rebirthTitle">\u542f\u52a8\u4e0b\u4e00\u5b87\u5b99\uff1f</h2><p class="guide" id="rebirthWarning"></p>'+
+    '<form method="dialog"><article><button id="cancelRebirth" value="cancel" autofocus>\u53d6\u6d88</button>'+
+    '<button id="confirmRebirth" value="confirm">\u786e\u8ba4\u8f6c\u751f</button></article></form>';
+  check.querySelector("p").textContent=rebirthQuestion;
+  document.body.append(check);
+  return new Promise(resolve=>{
+    // Ignore the second tap of a double-tap, including short landscape screens.
+    const accept=check.querySelector("#confirmRebirth");
+    accept.disabled=true;
+    const guard=setTimeout(()=>{accept.disabled=false},350);
+    check.onclose=()=>{
+      clearTimeout(guard);
+      check.remove();
+      resolve(check.returnValue==="confirm");
+    };
+    check.showModal();
+  });
+}
+async function rebirth(){
+  if(rebirthPending||!finished()||g.epoch>=6||g.training)return;
   const old=g;
-  if(!confirm("\u91cd\u542f\u5b87\u5b99\uff1f\u672c\u8f6e\u7684\u94b1\u3001Token\u3001\u56e2\u961f\u3001\u9879\u76ee\u548c\u4ee3\u7801\u5c06\u91cd\u7f6e\u3002\u4fdd\u7559\u81ea\u7814\u7b49\u7ea7\u3001\u672a\u7528\u6837\u672c\u548c\u51cf\u5c11\u52a8\u753b\u8bbe\u7f6e\u3002"))return;
-  if(g!==old||!finished()||g.training)return;
-  const fresh={...initial,epoch:g.epoch+1,reduced:g.reduced,lastModel:g.lastModel};
-  for(const [key] of branches)fresh[key]=g[key];
+  rebirthPending=true;
+  rebirthError="";
   try{
-    const encode=s=>JSON.stringify({...s,cash:String(s.cash)});
-    localStorage.setItem(saveKey+".beforeRebirth",encode(g));
-    localStorage.setItem(saveKey,encode(fresh));
+    const confirmed=await (host?host.confirmRebirth(rebirthQuestion):askRebirth());
+    if(!confirmed||g!==old||!finished()||g.training)return;
+    const fresh={...initial,epoch:g.epoch+1,reduced:g.reduced,lastModel:g.lastModel,savedAt:Date.now()};
+    for(const [key] of branches)fresh[key]=g[key];
+    const snapshot=s=>({...s,cash:String(s.cash)});
+    if(host)await host.commitRebirth(snapshot(g),snapshot(fresh));
+    else{
+      localStorage.setItem(saveKey+".beforeRebirth",JSON.stringify(snapshot(g)));
+      localStorage.setItem(saveKey,JSON.stringify(snapshot(fresh)));
+    }
+    g=fresh;
   }catch{
-    alert("\u65e0\u6cd5\u4fdd\u5b58\u65b0\u8fdb\u5ea6\uff0c\u8bf7\u68c0\u67e5\u6d4f\u89c8\u5668\u5b58\u50a8\u7a7a\u95f4\u3002\u672c\u8f6e\u672a\u91cd\u7f6e\u3002");
+    rebirthError="\u8f6c\u751f\u672a\u5b8c\u6210\uff0c\u5df2\u4fdd\u7559\u672c\u8f6e\u8fdb\u5ea6\u3002\u8bf7\u68c0\u67e5\u672c\u673a\u5b58\u50a8\u7a7a\u95f4\u540e\u91cd\u8bd5\u3002";
+    renderResearch();
+    if(host)await host.reportFailure();
     return;
+  }finally{
+    rebirthPending=false;
   }
-  g=fresh;
   $("models").close();
   restartGame(true);
   window.scrollTo(0,0);
@@ -57,14 +94,66 @@ function rebirth(){
   $("models").scrollTop=0;
   renderResearch();
 }
+// Direct the player to a reachable next step without spending or resetting anything.
+function studyHint(cost){
+  const missing=cost-g.free,need="\u8fd8\u5dee "+fmt(missing)+" \u7814\u53d1 Token\u3002";
+  if(!g.agent)return [need+"\u5148\u89e3\u9501\u57fa\u7840 Agent\uff0c\u518d\u5efa\u4ea7\u7ebf\u3002","\u53bb\u5de5\u4f5c\u53f0",showDesk];
+  const cap=capacity(),rate=production(),demand=crewStats().people;
+  const bought=g.tokens?"\u53e6\u6709 "+fmt(g.tokens)+" \u8865\u8d27 Token\uff0c\u53ea\u4f9b Agent \u4f7f\u7528\u3002":"";
+  const enoughPacks=rate>0&&g.tokens>=demand*Math.ceil(missing/rate);
+  if(cap>=cost&&(enoughPacks||cap-demand>=cost&&rate>demand)){
+    return [need+bought+"\u4ea7\u7ebf\u6b63\u5728\u79ef\u6512\u3002","\u67e5\u770b\u4ea7\u7ebf",()=>openTab("fuel")];
+  }
+  const why=cap<cost?"\u5f53\u524d\u4ed3\u5bb9 "+fmt(cap)+"\uff0c\u8bad\u7ec3\u9700 "+fmt(cost)+"\u3002":
+    cap-demand<cost?"\u6ee1\u4ed3\u6263\u9664\u56e2\u961f\u4e00\u79d2\u7528\u91cf\u540e\u53ea\u5269 "+fmt(Math.max(0,cap-demand))+"\u3002":
+    "\u6bcf\u79d2\u4ea7 "+fmt(rate)+"\uff0c\u56e2\u961f\u8981\u7528 "+fmt(demand)+"\u3002";
+  const line=sources.find(s=>!s.event&&availableSource(s)&&g[s.id]<4&&!sourceGate(s)&&sourceRate(s)>0);
+  if(line)return [need+why+"\u5148\u6269\u5efa"+line.name+"\u3002","\u53bb\u6269\u5efa",()=>openTab("fuel",line.id)];
+  const gate=g.factory<4&&sourceGate(sources[0]);
+  if(gate)return [need+why+"\u5148\u5347\u5230"+gate+"\uff0c\u518d\u6269\u5efa\u684c\u9762\u77ff\u673a\u3002","\u53bb\u5347\u7ea7",()=>openTab("agents","firstRank")];
+  if(g.cli&&!g.solo&&slots()>1)return [need+why+"\u53ef\u6682\u65f6\u53ea\u5f00\u4e3b\u529b\uff0c\u8ba9\u4ea7\u7ebf\u7559\u4f59\u91cf\u3002","\u53bb\u8c03\u5ea6",()=>openTab("abilities")];
+  return [need+why+"\u53ef\u6269\u5efa\u4ea7\u7ebf\u6216\u7528\u8865\u8d27 Token \u9876\u73ed\u3002","\u53bb\u8865\u7ed9",()=>openTab("fuel")];
+}
+function researchPrompt(count,cost,total,readyModel,stalled){
+  if(rebirthError)return [rebirthError];
+  if(!g.epoch)return ["\u6bcf\u8f6e\u6700\u591a\u65b0\u589e 3 \u4efd\u6837\u672c\u3002\u7b2c\u4e00\u6b21\u8f6c\u751f\u540e\u4efb\u9009\u4e00\u4e2a\u65b9\u5411\u514d\u8d39\u8bad\u7ec3\u3002"];
+  if(g.training){
+    const name=branches[g.training-1][1];
+    if(readyModel)return [name+" \u00b7 \u8bad\u7ec3\u5b8c\u6210\uff0c\u70b9\u300c\u90e8\u7f72\u300d\u751f\u6548\u3002"];
+    const remaining=total-g.studied;
+    if(stalled)return !g.agent?
+      [name+"\u5df2\u6392\u961f\u3002\u5148\u89e3\u9501\u57fa\u7840 Agent\uff0c\u518d\u8865\u5145 Token\u3002","\u53bb\u5de5\u4f5c\u53f0",showDesk]:
+      [name+"\u7f3a\u5c11 Token\uff0c\u8865\u8d27\u540e\u518d\u5de5\u4f5c "+remaining+" \u79d2\u3002","\u53bb\u8865\u7ed9",()=>openTab("fuel")];
+    return [name+" \u00b7 \u8fd8\u9700 "+remaining+" \u5de5\u4f5c\u79d2\u3002Agent \u5f00\u5de5\u65f6\u8ba1\u65f6\uff0c\u79bb\u7ebf\u534a\u901f\u3002"];
+  }
+  if(modelLevel(g)===18)return ["\u5168\u90e8\u8bad\u7ec3\u5b8c\u6210\uff01\u4f60\u7684\u5de5\u4f5c\u4ea4\u7ed9\u4e86 AI\uff0c\u5b83\u628a\u4f11\u5047\u7533\u8bf7\u4ea4\u7ed9\u4e86\u4f60\u3002"];
+  if(!count){
+    const next=g.tier<4?"\u89e3\u9501 Qwin Code\uff08\u5343\u95fb\uff09":!g.world?"\u53d1\u5e03\u5c0f\u9547\uff0c\u8fdb\u5165\u661f\u9645\u9636\u6bb5":"\u5f81\u670d\u5b87\u5b99\u540e\u8f6c\u751f";
+    const note="\u6bcf\u8f6e\u65b0\u589e 3 \u4efd\u6837\u672c\u3002"+next+"\u53ef\u518d\u5f97 1 \u4efd\u3002";
+    if(finished())return [note];
+    return g.agent?[note,"\u67e5\u770b\u9879\u76ee",()=>showProject()]:[note,"\u53bb\u5de5\u4f5c\u53f0",showDesk];
+  }
+  if(g.free<cost)return studyHint(cost);
+  return ["\u8bad\u7ec3\u7528 1 \u4efd\u6837\u672c"+(cost?"\u548c "+fmt(cost)+" \u7814\u53d1 Token":"\uff0c\u514d Token")+"\uff0c\u9700 "+total+" \u5de5\u4f5c\u79d2\u3002"+(!g.agent?"\u53ef\u5148\u9009\u65b9\u5411\uff0cAgent \u5f00\u5de5\u540e\u8ba1\u65f6\u3002":"")];
+}
 function bindResearch(){
-  if(typeof window==="undefined"||host)return;
+  if(typeof window==="undefined")return;
   $("modelLink").onclick=$("nextUniverse").onclick=()=>{
     $("models").showModal();
     $("models").scrollTop=0;
     renderResearch();
   };
   $("leaveLab").onclick=()=>$("models").close();
+  const help=document.createElement("button");
+  help.id="studyHelp";
+  help.hidden=true;
+  $("models").querySelector(".labIntro").append(help);
+  help.onclick=()=>{
+    const go=help._go;
+    if(!go)return;
+    $("models").close();
+    go();
+  };
   $("rebirth").onclick=rebirth;
   for(const [i,[key,title,desc]] of branches.entries()){
     const row=document.createElement("article");
@@ -73,13 +162,16 @@ function bindResearch(){
     row.id="branch-"+key;
     row.lastElementChild.onclick=()=>{
       tick();
-      if(trainModel(i+1))draw();
+      if(trainModel(i+1)){
+        rebirthError="";
+        draw();
+      }
     };
     $("branches").append(row);
   }
 }
 function renderResearch(){
-  if(typeof window==="undefined"||host)return;
+  if(typeof window==="undefined")return;
   const won=finished(),link=$("modelLink");
   setFlag(link,"hidden",!won&&!g.epoch);
   setFlag($("nextUniverse"),"hidden",!won);
@@ -87,31 +179,37 @@ function renderResearch(){
   const count=samples(g),total=studyTime(g),cost=studyCost(g);
   const readyModel=g.training&&g.studied===total;
   const action=won&&g.epoch<6&&!g.training;
-  const label=readyModel?"\u90e8\u7f72\u65b0\u6a21\u578b":g.training?"\u8bad\u7ec3 "+Math.floor(100*g.studied/total)+"%":
+  const stalled=g.training&&!readyModel&&(!g.agent||!g.tokens&&!g.free&&!production());
+  const label=readyModel?"\u90e8\u7f72\u65b0\u6a21\u578b":stalled?"\u7b49\u5f00\u5de5":g.training?"\u8bad\u7ec3 "+Math.floor(100*g.studied/total)+"%":
     action?"\u91cd\u542f\u5b87\u5b99":count?"\u6837\u672c \u00d7"+count:modelLevel(g)===18?"\u7814\u53d1\u5b8c\u6210":"\u6536\u96c6\u6837\u672c";
   setText(link,"\ud83e\uddec \u81ea\u7814\u5b9e\u9a8c\u5ba4 \u00b7 \u7b2c "+(g.epoch+1)+" \u5b87\u5b99  \u203a  "+label);
   link.classList.toggle("available",!!(readyModel||action||(!g.training&&count&&g.free>=cost)));
   if(!$("models").open)return;
   setText($("edition"),"\u5c0f\u5c4b\u6a21\u578b v"+g.epoch+"."+modelLevel(g)+"\u3000\u00b7\u3000\u8f6c\u751f "+g.epoch+"/6");
-  setText($("samples"),g.epoch?"\u5269\u4f59\u6837\u672c "+count+"\u3000\u00b7\u3000\u7814\u53d1 Token "+fmt(g.free)+"\u3000\u00b7\u3000\u5df2\u90e8\u7f72 "+modelLevel(g)+"/18":
-    "\u5b87\u5b99\u8dd1\u901a\u4e86\uff01\u4e0b\u4e00\u8f6e\uff0c\u628a\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u53d8\u6210\u8bad\u7ec3\u6837\u672c\uff0c\u57f9\u517b\u81ea\u5df1\u7684\u6a21\u578b\u3002");
+  setText($("samples"),g.epoch?"\u53ef\u7528\u6837\u672c "+(count-Number(!!g.training))+"\u3000\u00b7\u3000\u7814\u53d1 Token "+fmt(g.free)+"\u3000\u00b7\u3000\u5df2\u90e8\u7f72 "+modelLevel(g)+"/18":
+    "\u5f81\u670d\u5b87\u5b99\u540e\u5148\u8f6c\u751f\uff0c\u5373\u53ef\u83b7\u5f97\u7b2c\u4e00\u4efd\u8bad\u7ec3\u6837\u672c\u3002");
   setFlag($("trainingBar"),"max",g.training?total:18);
   setFlag($("trainingBar"),"value",g.training?g.studied:modelLevel(g));
-  const nextSample=g.tier<4?"\u89e3\u9501\u5343\u95fb":!g.world?"\u8fdb\u5165\u661f\u9645\u9636\u6bb5":"\u4e0b\u6b21\u8f6c\u751f";
-  setText($("trainingNote"),g.training?branches[g.training-1][1]+(readyModel?" \u00b7 \u8bad\u7ec3\u5b8c\u6210\uff0c\u70b9\u90e8\u7f72\u751f\u6548":" \u00b7 \u8fd8\u9700 "+(total-g.studied)+" \u5de5\u4f5c\u79d2\u3002Agent \u5f00\u5de5\u65f6\u8ba1\u65f6\uff0c\u79bb\u7ebf\u534a\u901f\u3002"):
-    modelLevel(g)===18?"\u5168\u90e8\u8bad\u7ec3\u5b8c\u6210\uff01\u4f60\u7684\u5de5\u4f5c\u4ea4\u7ed9\u4e86 AI\uff0c\u5b83\u628a\u4f11\u5047\u7533\u8bf7\u4ea4\u7ed9\u4e86\u4f60\u3002":
-    !g.epoch?"\u6bcf\u8f6e\u5728\u8f6c\u751f\u3001\u89e3\u9501\u5343\u95fb\u548c\u8fdb\u5165\u661f\u9645\u65f6\u5404\u83b7\u5f97 1 \u4efd\u6837\u672c\u3002":
-    (count?"\u8bad\u7ec3\u6d88\u8017 1 \u4efd\u6837\u672c\u3001"+fmt(cost)+" \u7814\u53d1 Token\uff0c\u9700 "+total+" \u5de5\u4f5c\u79d2\u3002":"\u4e0b\u4e00\u4efd\u6837\u672c\u6765\u81ea"+nextSample+"\u3002"));
+  const [note,destination,go]=researchPrompt(count,cost,total,readyModel,stalled);
+  setText($("trainingNote"),note);
+  const help=$("studyHelp");
+  setFlag(help,"hidden",!go);
+  help._go=go;
+  if(go)setText(help,destination);
   for(const [i,[key,title]] of branches.entries()){
     const row=$("branch-"+key),btn=row.lastElementChild,active=g.training===i+1;
     setText(row.querySelector("h3"),title+" \u00b7 Lv."+g[key]+"/6");
     setFlag(btn,"disabled",!!(g.training?!active||!readyModel:!count||g[key]>=6||g.free<cost));
-    setText(btn,g[key]>=6?"\u6ee1\u7ea7":active?readyModel?"\u90e8\u7f72":"\u8bad\u7ec3\u4e2d":g.training?"\u5fd9\u788c\u4e2d":!g.epoch?"\u8f6c\u751f\u540e":!count?"\u7f3a\u6837\u672c":g.free<cost?"\u7f3a Token":"\u8bad\u7ec3");
+    setText(btn,g[key]>=6?"\u6ee1\u7ea7":active?readyModel?"\u90e8\u7f72":stalled?"\u5f85\u5f00\u5de5":"\u8bad\u7ec3\u4e2d":g.training?"\u5fd9\u788c\u4e2d":!g.epoch?"\u8f6c\u751f\u540e":!count?"\u7f3a\u6837\u672c":g.free<cost?"\u7f3a Token":"\u8bad\u7ec3");
   }
   setText($("modelLog"),g.lastModel?branches[g.lastModel-1][3]:"\u5c0f\u52a9\u624b\uff1a\u5982\u679c\u6211\u63a5\u66ff\u4e86\u4f60\uff0c\u8c01\u6765\u70b9\u300c\u7ee7\u7eed\u300d\uff1f");
   setText($("legacy"),"\u7d2f\u8ba1\u57fa\u7840 DPS +"+(20*g.epoch+15*g.inference)+"%\uff08\u9010\u9879\u53d6\u6574\uff09\u3002"+(g.epoch>=6?"\u5df2\u5230\u6700\u7ec8\u5b87\u5b99\u3002":
-    "\u6bcf\u6b21\u91cd\u542f\u6c38\u4e45\u589e\u52a0 20% \u57fa\u7840 DPS\u3002\u4fdd\u7559\u6a21\u578b\u548c\u6837\u672c\uff0c\u6e05\u7a7a\u672c\u8f6e\u8d44\u6e90\u3001\u56e2\u961f\u548c\u9879\u76ee\u3002"));
-  setFlag($("rebirth"),"hidden",g.epoch>=6);
-  setFlag($("rebirth"),"disabled",!action);
-  setText($("rebirth"),!won?"\u5f81\u670d\u5b87\u5b99\u540e\u53ef\u8f6c\u751f":g.training?"\u8bf7\u5148\u5b8c\u6210\u8bad\u7ec3\u5e76\u90e8\u7f72":"\u8f6c\u751f \u00b7 \u542f\u52a8\u7b2c "+(g.epoch+2)+" \u5b87\u5b99");
+    "\u6bcf\u6b21\u8f6c\u751f\u6c38\u4e45\u589e\u52a0 20% \u57fa\u7840 DPS\u3002"+rebirthQuestion));
+  const button=$("rebirth");
+  // The first victory has no other available action. Keep it above the fold.
+  const slot=$("models").querySelector(g.epoch?".labEnd":".labIntro");
+  if(button.parentElement!==slot)slot.append(button);
+  setFlag(button,"hidden",g.epoch>=6);
+  setFlag(button,"disabled",!action);
+  setText(button,!won?"\u5f81\u670d\u5b87\u5b99\u540e\u53ef\u8f6c\u751f":g.training?"\u8bf7\u5148\u5b8c\u6210\u8bad\u7ec3\u5e76\u90e8\u7f72":"\u8f6c\u751f \u00b7 \u542f\u52a8\u7b2c "+(g.epoch+2)+" \u5b87\u5b99");
 }

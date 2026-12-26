@@ -384,3 +384,49 @@ aside>.panel{flex:none}
   #models p{font-size:13px;line-height:1.45}
   #models article button{min-width:76px}
 }
+/* Dynamic values should not push a control out from under a moving finger. */
+body,button,small,.stats b span{font-variant-numeric:tabular-nums}
+#quickPay{white-space:nowrap}
+@media(min-width:851px){
+  .stats>div>div{width:12.3em;min-width:0}
+  .stats>div svg{width:clamp(24px,2.8vw,38px)}
+  .stats>div b{font-size:clamp(11px,1.05vw,14px);white-space:nowrap}
+  .stats>div b span{font-size:clamp(13px,1.5vw,20px)}
+}
+#actionGo{width:6.75em;padding-inline:4px}
+#roster article>button,#perks article>button{flex:none;width:clamp(98px,27%,110px);padding-inline:4px}
+#roster article>button small{font-size:11px}
+#roster .skillJump{display:flex;width:100%;min-height:44px;padding-inline:4px}
+#roster article>div,#perks article>div,.inside,#fuel{container-type:inline-size}
+#roster .shortfall,#roster article p,#roster article b{line-height:1.4}
+#hint{line-height:1.5;min-height:3em}
+#cloudInfo,#cloudDetail,#actionInfo,#planStatus,#prepHint,#localBatch,#researchInfo{min-height:2lh}
+#localBatch,#researchInfo{box-sizing:content-box}
+#planStatus{line-height:1.45}
+@container (width < 365px){#actionInfo{min-height:3lh}}
+@container (width < 310px){
+  #cloudInfo{min-height:3lh}
+}
+@container (width < 330px){#roster article+article p{min-height:2lh}}
+@container (width < 250px){
+  .shortfall:not(:empty),#perks article>div small{min-height:2lh}
+}
+@container (width < 218px){
+  #roster article b,#roster article:first-child p{min-height:2lh}
+}
+@container (width < 188px){
+  #roster article+article p{min-height:3lh}
+  #roster .skillJump.owned{min-height:calc(3lh + 10px)}
+}
+@container (width < 480px){
+  #localBatch{min-height:3lh}
+}
+@container (width < 340px){
+  #localBatch{min-height:4lh}
+  #researchInfo{min-height:3lh}
+}
+#models #samples{min-height:2lh}
+@media(max-width:850px){
+  footer{display:grid}
+  #count{min-height:2lh}
+}
