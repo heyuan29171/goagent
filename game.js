@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const host=typeof gameHost==="undefined"?null:gameHost;
-const initial = {...modelDefaults,relay:0,incremental:0,mesh:0,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
+const initial = {...modelDefaults,prep:0,relay:0,incremental:0,mesh:0,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
   continues:0,version:11,cloud:true,cycle:0,tickets:0,clients:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
@@ -73,6 +73,8 @@ try {
     data.done=Math.round(data.done/old*target(9,data.world));
   }
   data.version=11;
+  if(!Number.isSafeInteger(data.prep)||data.prep<0||!data.world||data.world>=worlds.length||
+     data.done<target(9,data.world)||data.prep>prepLimit(data.world))data.prep=0;
   for(const [key] of plans)if(!Number.isInteger(data[key])||data[key]<0||data[key]>14)data[key]=0;
   if(data.review&&data.tier===9&&data.done>=reviewGoal(target(9,data.world)))data.done=target(9,data.world);
   data.cash=BigInt(data.cash)+BigInt(data.bank)*1000000000000000n;

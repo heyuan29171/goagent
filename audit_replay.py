@@ -26,7 +26,7 @@ with sync_playwright() as pw:
             el.click();
             buttons++;
           };
-          for(const [time,id,cash,stock,progress,paid,potential] of events){
+          for(const [time,id,cash,stock,progress,paid,potential,prep] of events){
             while(simTime<time){window.simTime=Math.min(time,simTime+30000);tick()}
             const rank=id.startsWith('rank');
             const tab=rank?'agents':id.startsWith('buy-')?'abilities':
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
             const button=rank?$('roster').children[g.tier-Number(id.slice(4))].lastElementChild:
               $(mobile&&id==='code'?'quickCode':id);
             hit(button);
-            if(String(g.cash)!==cash||g.free!==stock||g.done!==progress||g.tokens!==paid||crewStats().work!==potential)
+            if(String(g.cash)!==cash||g.free!==stock||g.done!==progress||g.tokens!==paid||crewStats().work!==potential||g.prep!==prep)
               throw Error(JSON.stringify({id,time,cash,actual:String(g.cash),stock,free:g.free,progress,done:g.done}));
             if(document.documentElement.scrollWidth>innerWidth)throw Error("Horizontal overflow at "+id);
             checks++;

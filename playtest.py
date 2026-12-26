@@ -242,7 +242,7 @@ with sync_playwright() as w:
  for i in range(1,13):
   assert p.evaluate("g.world")==i
   assert p.evaluate("g.done>0")
-  if i>1:assert p.evaluate("g.done===reuse(target(9,g.world-1),target(9))+g.contextUsed*target(9)/100")
+  if i>1:assert p.evaluate("prior=>g.prep===0&&g.done===reuse(target(9,g.world-1),target(9))+g.contextUsed*target(9)/100+prior",prepared)
   if i==1:
    p.clock.fast_forward(50000)
    assert p.evaluate("g.compiles===2&&g.charge===20")
@@ -254,6 +254,15 @@ with sync_playwright() as w:
    click("burst")
    assert p.evaluate("g.free===800")
   p.evaluate("()=>{settleAway(2000*(Math.ceil((target(g.tier)-g.done)/crewStats().work)+1));draw()}")
+  if i==2:
+   p.evaluate("settleAway(40000);draw()")
+   assert p.is_visible("#prepPanel")
+   before=p.evaluate("g.prep")
+   assert before>0
+   p.reload()
+   assert p.evaluate("g.prep")==before
+  if i==12:assert p.is_hidden("#prepPanel")
+  prepared=p.evaluate("g.prep")
   click("acquire")
  assert p.evaluate("g.victory")
  p.evaluate("""()=>{pauseGame();const old=JSON.parse(localStorage.getItem("goagent.v1"));

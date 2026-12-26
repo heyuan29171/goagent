@@ -214,6 +214,37 @@ for(const free of [0,5])for(const factory of [0,1,2,4,8]){
   }
 }
 console.log('40 offline comparisons passed');
+// Waiting does not deliver a project or prebuild later chapters for free.
+{
+  const seed={...state(),tier:9,rank9:20,world:6,tech:10,done:0,factory:4};
+  const online=Object.assign(state(),seed),run=crewStats();
+  const goal=sim.target(9);
+  online.done=goal-run.work;
+  sim.workTick(-Infinity,run);
+  assert.equal(online.prep,0);
+  for(let i=0;i<90;i++)sim.workTick(-Infinity,run);
+  assert.equal(online.prep,90*run.work);
+  const sleep=Object.assign(state(),seed,{done:goal-run.work});
+  sim.settleAway(181999);
+  assert.equal(sleep.prep,89*run.work);
+  sim.settleAway(1);
+  assert.equal(sleep.prep,online.prep);
+  for(const id of ['cash','done','worked','free'])assert.equal(sleep[id],online[id]);
+  sim.settleAway(86400000);
+  assert.equal(sleep.world,6);
+  const limit=sim.target(9,7)/100*6;
+  assert.equal(sleep.prep,limit);
+  nodes.acquire.onclick();
+  assert.equal(sleep.done,limit);
+  assert.equal(sleep.prep,0);
+  nodes.acquire.onclick();
+  assert.equal(sleep.done,limit);
+  const stalled=Object.assign(state(),seed,{done:goal,factory:0,tokens:7});
+  sim.settleAway(200000);
+  assert.equal(stalled.prep,dps(9,7));
+  assert.equal(stalled.tokens,0);
+  console.log('Next-project work: partial supply, offline clock, cap and single delivery passed');
+}
 {
   const g=Object.assign(state(),{world:5,tier:9,rank9:40,tech:10,cash:10n**30n});
   assert(!sim.buildPlan('relay'));

@@ -15,7 +15,7 @@ function settleAway(ms){
       g.charge=Math.min(compileLimit(),g.charge+Math.min(n,working));
     }
     g.cash+=run.pay*BigInt(n);
-    advance(run.work*n);
+    workProgress(run.work,n);
     g.worked+=run.people*n;
     if(g.training)study(n);
     left-=n;

@@ -39,7 +39,7 @@ function play(mode,omit='',record=false){
   const g=sim.reset(usage),events=[],buys={},stages=[],seen={},metrics={starved:0,work:0,presses:0,seconds:0,usage};
   const mark=(key,amount=1)=>{buys[key]=(buys[key]||0)+amount};
   function event(key){
-    if(record)events.push([now,key,String(g.cash),g.free,g.done,g.tokens,sim.crewStats().work]);
+    if(record)events.push([now,key,String(g.cash),g.free,g.done,g.tokens,sim.crewStats().work,g.prep]);
   }
   function press(id){
     const bonus=g.bonus;
@@ -134,9 +134,13 @@ function play(mode,omit='',record=false){
     }
     if(sim.ready()&&sim.rankReady()&&(!townEnd()||g.cash>=sim.fee(g.tier))){
       const prior=sim.stage();
+      const prep=g.prep;
+      if(prep)metrics.prepared=(metrics.prepared||0)+1;
       stages.push({stage:prior,duration:(now-stageStart)/1000,firstRank,lastRank,rank:g['rank'+g.tier],visits,tail:(now-lastPurchase)/1000});
       press('acquire');
       assert(sim.finished()||sim.stage()===prior+1);
+      assert.equal(g.prep,0);
+      if(prep)assert(g.done>=prep);
       stageStart=lastPurchase=now;visits=0;firstRank=lastRank=null;
       if(!g.world){
         let wallet=g.cash,rank=1;

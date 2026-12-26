@@ -27,6 +27,14 @@ const gross = () => crewStats().pay;
 const clickPay = () => (g.level+1+g.distill + (g.tier ? Math.floor(net[g.tier]/6) : 0))*scale();
 const ready = () => g.done >= target(g.tier);
 
+// Only actual productive ticks after completion may pre-build the next project.
+const prepLimit=world=>world>0&&world<worlds.length?target(9,world+1)/100*6:0;
+function workProgress(rate,seconds=1){
+  if(!ready())return advance(rate*seconds);
+  const cap=prepLimit(g.world);
+  if(cap&&g.prep<cap)g.prep+=Math.min(cap-g.prep,rate*seconds);
+}
+
 function testedPercent(){
   let tested=0;
   for(let i=0;i<=9;i++)if(participating(i)&&countAt(i)===40)tested++;
@@ -138,6 +146,17 @@ function updateLab(){
     "+"+fmt(dps(i+1,1))+" DPS \u00b7 +"+fmt(output(i+1))+" \u5143/\u79d2";
   if(!rankReady())info=toolNames[i]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
   if(!end)info+=" \u00b7 "+projects[i+1][1]+" \u6a21\u578b \u00b7 "+agentSkills[i+1].split(" \u00b7 ")[0];
+  const cap=prepLimit(g.world);
+  setFlag($("prepPanel"),"hidden",!ready()||!cap);
+  if(ready()&&cap){
+    const pct=Math.floor(600*g.prep/cap)/100;
+    const left=live.work?Math.ceil((cap-g.prep)/live.work):0;
+    setFlag($("prepBar"),"max",cap);
+    setFlag($("prepBar"),"value",g.prep);
+    setText($("prepValue"),(g.prep&&!pct?"<0.01":fmt(pct))+"% / 6%");
+    setText($("prepHint"),g.prep===cap?"已存满，点「继续」带入下一站。":live.work?
+      "现在就能交付，预研会一起带走。按当前速度约 "+(left<60?left+" 秒":Math.ceil(left/60)+" 分钟")+" 存满。":"缺 Token，预研暂停。仍可交付。");
+  }
   setText($("upgradeInfo"),info);
   setFlag($("acquire"),"disabled",finished()||!rankReady()||!ready()||(!end&&g.cash<fee(i)));
   setText($("acquire"),end?(finished()?"\u5df2\u5b8c\u6210":g.world===worlds.length?"\u5f81\u670d\u5b87\u5b99":g.world?"\u7ee7\u7eed":"\u53d1\u5e03\u5c0f\u9547"):
@@ -197,6 +216,8 @@ function bindLab(){
     if(!g.agent||!rankReady()||!ready()||finished())return;
     if(g.tier!==9&&g.cash<fee(g.tier))return;
     const previous=target(g.tier);
+    const prepared=g.prep;
+    g.prep=0;
     const indexed=specialized(7),extracting=specialized(1);
     const recovered=specialized(2)?120n*crewStats(g.tokens+g.free+production()).pay:0n;
     if(recovered){
@@ -231,6 +252,7 @@ function bindLab(){
       g.contextTokens=0;
       if(g.contextUsed)advance(target(g.tier)/100*g.contextUsed);
       if(indexed)advance(reuse(previous,target(g.tier)));
+      if(prepared)advance(prepared);
       if(extracting)earnTokens(Math.floor(capacity()/2));
     }
     draw();

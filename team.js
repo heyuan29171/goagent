@@ -152,7 +152,7 @@ function workTick(time,full){
   g.cash+=run.pay;
   if(time>performance.now()-5000)recent.push({time,amount:run.pay-BigInt(paid)});
   if(g.tier>=6&&!ready()&&g.charge<compileLimit())g.charge++;
-  advance(run.work);
+  workProgress(run.work);
   g.worked+=run.people;
   if(g.training)study(1);
   if(!ready()){
