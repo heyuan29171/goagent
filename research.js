@@ -202,7 +202,7 @@ function renderResearch(){
     setFlag(btn,"disabled",!!(g.training?!active||!readyModel:!count||g[key]>=6||g.free<cost));
     setText(btn,g[key]>=6?"\u6ee1\u7ea7":active?readyModel?"\u90e8\u7f72":stalled?"\u5f85\u5f00\u5de5":"\u8bad\u7ec3\u4e2d":g.training?"\u5fd9\u788c\u4e2d":!g.epoch?"\u8f6c\u751f\u540e":!count?"\u7f3a\u6837\u672c":g.free<cost?"\u7f3a Token":"\u8bad\u7ec3");
   }
-  setText($("modelLog"),g.lastModel?branches[g.lastModel-1][3]:"\u5c0f\u52a9\u624b\uff1a\u5982\u679c\u6211\u63a5\u66ff\u4e86\u4f60\uff0c\u8c01\u6765\u70b9\u300c\u7ee7\u7eed\u300d\uff1f");
+  setText($("modelLog"),g.lastModel?branches[g.lastModel-1][3]:projects[0][1]+"\uff1a\u5982\u679c\u6211\u63a5\u66ff\u4e86\u4f60\uff0c\u8c01\u6765\u70b9\u300c\u7ee7\u7eed\u300d\uff1f");
   setText($("legacy"),"\u7d2f\u8ba1\u57fa\u7840 DPS +"+(20*g.epoch+15*g.inference)+"%\uff08\u9010\u9879\u53d6\u6574\uff09\u3002"+(g.epoch>=6?"\u5df2\u5230\u6700\u7ec8\u5b87\u5b99\u3002":
     "\u6bcf\u6b21\u8f6c\u751f\u6c38\u4e45\u589e\u52a0 20% \u57fa\u7840 DPS\u3002"+rebirthQuestion));
   const button=$("rebirth");

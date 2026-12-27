@@ -204,8 +204,8 @@ function drawSource(){
   // The first two sample lines are already in the editor on day one.
   const lines=2+g.clicks+g.bonus+g.worked;
   const start=Math.max(0,lines-2);
-  const markup=[0,1,2].map(i=>'<span>'+(lines>=10000?"&rsaquo;":String(start+i+1).padStart(2,"0"))+'</span>'+
-    (start+i<lines?sourceLine(start+i):"")).join("\n");
+  const markup=[0,1,2].map(i=>'<span class="previewLine"><span>'+(lines>=10000?"&rsaquo;":String(start+i+1).padStart(2,"0"))+'</span>'+
+    (start+i<lines?sourceLine(start+i):"")+'</span>').join("");
   if($("source")._markup!==markup)$("source").innerHTML=$("source")._markup=markup;
 }
 if(typeof IntersectionObserver!=="undefined"){

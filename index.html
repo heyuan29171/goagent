@@ -22,7 +22,10 @@
 <button id="settings" aria-label="游戏设置"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>设置</button></header>
 <main>
 <section>
-<button id="awayResult" hidden></button>
+<button id="awayResult" hidden>
+<span class="awaySummary"><span id="awayWork"></span><strong id="awayPay"></strong></span>
+<span aria-hidden="true">×</span>
+</button>
 <button id="modelLink" hidden></button>
 <div class="stats">
 <div><svg><use href="#coin"/></svg><div>钱包<b><span id="cash">0</span> 元</b></div></div>

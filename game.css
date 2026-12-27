@@ -37,9 +37,10 @@ i+i{background:#ffda83}i+i+i{background:#7de4bf}
 .tab{position:absolute;top:13%;padding:.4cqw 2cqw;background:#383651;font-size:1.9cqw;border-top:2px solid #86baff}
 .tab b{color:#ffdc77}
 #source{position:absolute;top:31%;left:4%;width:94%;white-space:pre;overflow:hidden}
-#source span{color:#8786a6;margin-right:2.6cqw}
+#source .previewLine{display:block;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;text-overflow:ellipsis}
+#source .previewLine>span{color:#8786a6;margin-right:2.6cqw;font-size:.85em}
 #source b{color:#f9a4cd}#source em{color:#94efd6;font-style:normal;background:none;padding:0;font-size:inherit}
-#source:after{content:"";border-right:2px solid white;animation:blink 1s steps(2) infinite}
+#source .previewLine:last-child:after{content:"";border-right:2px solid white;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 .cta{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#ffda67;color:#332948;gap:1cqw;padding:1.2cqw 3.2cqw;border-radius:2cqw;box-shadow:0 .65cqw #da9040;font:bold 2.9cqw "Microsoft YaHei",sans-serif}
 .cta strong{font-size:2.6cqw}.cta svg{width:3.6cqw;height:3.6cqw}
@@ -83,10 +84,13 @@ dialog::backdrop{background:#27233c80}
 #githubStar{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;margin:20px;padding:5px 10px;border:var(--edge);border-radius:14px;background:#fff0b2;color:var(--ink);font-size:14px;font-weight:bold;text-decoration:none;box-shadow:0 3px var(--ink)}
 #githubStar span{font-size:22px;color:#ae5a00}
 #githubStar:hover,#githubStar:focus-visible{background:#ffdc70}
-.reduced *,.reduced #source:after,.scene.offscreen *,.scene.offscreen #source:after{animation:none!important}
+.reduced *,.reduced #source .previewLine:after,.scene.offscreen *,.scene.offscreen #source .previewLine:after{animation:none!important}
 #dock{display:none}
 #viewCode{margin-left:auto;margin-right:10px;background:#c9f6e6}
-#awayResult{width:100%;margin-bottom:12px;background:#fff0bc}
+#awayResult{width:100%;margin-bottom:12px;background:#fff0bc;padding:6px 12px;gap:10px;font-size:14px}
+.awaySummary{display:flex;flex:1;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;white-space:nowrap}
+#awayPay{font-variant-numeric:tabular-nums}
+@media(max-width:440px){#awayResult{font-size:13px;padding-inline:10px}}
 #viewer{width:min(580px,95vw);max-height:92dvh;overflow:auto;padding:0}
 #viewer[open]{display:flex;flex-direction:column}
 #viewer h2{justify-content:space-between;background:#e1d5ff}
@@ -110,8 +114,6 @@ dialog::backdrop{background:#27233c80}
 .stats>div{min-width:0}
 .stats b{overflow-wrap:anywhere}
 .stats b span{font-size:clamp(15px,1.54vw,22px)}
-#source span{font-size:.85em}
-#source{overflow-x:auto;scrollbar-width:none}
 #supply small{font-size:12px}
 #lights{pointer-events:none}
 @media(max-width:850px){

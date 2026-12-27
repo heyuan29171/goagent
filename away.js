@@ -89,7 +89,8 @@ function resumeGame(){
   draw();
   if(work&&diff>=10000){
     $("awayResult").hidden=false;
-    $("awayResult").textContent="\u79bb\u7ebf\u534a\u901f \u00b7 \u5b8c\u6210 "+fmt(work)+" \u884c \u00b7 \u94b1\u5305\u53d8\u5316 "+(g.cash>=start?"+":"-")+fmt(g.cash>=start?g.cash-start:start-g.cash)+" \u5143\u3000\u00d7";
+    $("awayWork").textContent="离线半速 · 完成 "+fmt(work)+" 行";
+    $("awayPay").textContent=(g.cash>=start?"+":"-")+fmt(g.cash>=start?g.cash-start:start-g.cash)+" 元";
   }
 }
 function pauseGame(){
