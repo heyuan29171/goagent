@@ -30,5 +30,5 @@ function guide(){
       return step(7,"\u5148\u6269\u5145\u4f9b\u7ed9","\u5347\u7ea7\u684c\u9762\u77ff\u673a\uff0c\u7ed9\u4e0b\u4e00\u7ea7 Agent \u7559\u8db3 Token\u3002","factory",sourcePrice(sources[0]),"fuel");
     return step(7,"\u5347\u7ea7\u57fa\u7840 Agent","\u70b9 Agent \u6807\u7b7e\uff0c\u5347\u5230 8 \u7ea7\u3002\u52a9\u624b\u4e5f\u5728\u5e2e\u4f60\u6512\u94b1\u3002","firstRank",Number(upgradeCost(0)),"agents");
   }
-  step(8,"\u63a5\u624b\u7b2c\u4e00\u4e2a\u9879\u76ee","\u5728\u9879\u76ee\u5361\u89e3\u9501 TRAY SOLO\u3002\u9017\u5305\u6a21\u578b\u6bcf\u7ea7\u63a8\u8fdb 10 \u683c\u3002","acquire",fee(0),currentTab);
+  step(8,"接手第一个项目","在项目卡解锁 TRAY SOLO，初始 "+fmt(dps(1,1))+" DPS。","acquire",fee(0),currentTab);
 }

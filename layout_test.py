@@ -38,7 +38,7 @@ MEASURE="""([tab,scenario])=>{
     g.contextTokens=Math.min(108000,stock);g.worked=stock*111111;
     recent.length=0;recent.push({time:0,amount:g.cash});draw();
     if(fresh)for(const id of ['cash','speed','rate'])$(id).textContent=stress;
-    const ids=['.stats','.stats > div svg','.stats>div b','#cash','#rate','#speed','#code','#supply','#supplyLink','#quickCode','#dock','#guideBox','#lab','.progressRow','#nextAction','#actionGo','#acquire','#plan-relay','#planStatus','#prepHint','#cloudInfo','#cloudDetail','#burst','#warp','#toolState','#views','#localBatch','#balance','#researchInfo','#assist','#capacity','#pack','#train','#agent','#plugin','#ai','footer','#roster article','#roster article > button','#perks article','#perks article > button','#sources article','#sources article > button'];
+    const ids=['.stats','.stats > div svg','.stats>div b','#cash','#rate','#speed','#code','#supply','#supplyLink','#quickCode','#dock','#guideBox','#lab','.progressRow','#nextAction','#actionGo','#acquire','#plan-relay','#planStatus','#prepHint','#cloudInfo','#cloudDetail','#burst','#warp','#toolState','#views','#localBatch','#balance','#researchInfo','#assist','#capacity','#pack','#train','#tuneHint','#tuneEffect','#tuneSource','#agent','#plugin','#ai','footer','#roster article','#roster article > button','#perks article','#perks article > button','#sources article','#sources article > button'];
     for(const selector of ids){
       let n=0;
       for(const el of document.querySelectorAll(selector)){

@@ -110,8 +110,9 @@
 <p class="guide" id="localBatch" hidden></p>
 <div id="sources"></div>
 <article><div><h3>手动补货</h3><p>按缺口补 10 秒用量，最少 10 Token。每个 1 元，助手优先用，不能用于研发。</p></div><button id="pack"></button></article>
-<article><div><h3 id="techLevel"></h3><p>LoRA 微调 · 只用赚到的 Token。基础收入翻倍，DPS 增加初始值的 20%。</p></div><button id="train"></button></article>
+<article><div><h3 id="techLevel"></h3><p id="tuneEffect"></p></div><button id="train" aria-describedby="tuneHint tuneSource"></button></article>
 <p id="tuneHint" class="guide"></p>
+<p id="tuneSource" class="guide">微调只用产线结余，手购 Token 不计入。</p>
 <p id="researchInfo" class="guide"></p>
 </div>
 <div id="shop">

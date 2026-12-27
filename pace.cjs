@@ -25,7 +25,7 @@ const sim=new Function(...Object.keys(context),`${code}
     $("burst").hidden=g.tier<6;
     showProfit(performance.now());
   };
-  return {plans,blueprints,buildPlan,planTotal,deliverTickets,cloudQuote,sources,buySource,production,availableSource,sourceGate,sourcePrice,sourceRate,migrateSources,tune,batchQuote,packSize,
+  return {plans,blueprints,buildPlan,planTotal,deliverTickets,ticketsReady,cloudQuote,sources,buySource,production,availableSource,sourceGate,sourcePrice,sourceRate,migrateSources,tune,batchQuote,packSize,
   upgrade,minRank,crewStats,dps,perks,buyAbility,participating,workTick,ready,upgradeCost,target,reviewGoal,
   trainingPrice,worlds,finished,scale,settleAway,output,advance,trainModel,modelLevel,samples,validModel,
   resetClock:t=>{lastManual=-Infinity;next=t;currentTab="fuel"},
@@ -98,6 +98,7 @@ for(const route of routes){
     elapsed++;
     if(g.epoch)studyWhenReady(g);
     if(g.level===2&&g.cash>=90n)nodes.plugin.onclick();
+    if(!g.tech)sim.tune();
     if(!active && g.tier>=3&&!g.idle)nodes.idle.onclick();
     if(active){
       tapPair();
@@ -289,6 +290,11 @@ for(const s of sources){
   const g=Object.assign(state(),{cash:10n**28n,tier:Math.min(s.at,9),world:Math.max(0,s.at-9)});
   g['rank'+g.tier]=1;
   g[s.id]=0;
+  if(s.id==='pool'){
+    assert(!buySource(s));
+    // Three assisting levels make the first unit productive at ZKode Lv.1.
+    g.cli=true;g.rank2=3;
+  }
   let last=0;
   for(let lv=0;lv<4;lv++){
     if(lv>=2||lv&&s.at)assert(!buySource(s),s.id+' skipped prerequisite');
@@ -314,14 +320,19 @@ for(const ticks of [59,60,61,121,720]){
 {
   const g=Object.assign(state(),{cash:10n**28n,free:10000,tier:7,rank7:1});
   const solar=sources.find(s=>s.id==='solar');
+  g.free=59;g.tokens=100;
   assert(!sim.tune());
+  g.free=60;
+  assert(sim.tune()&&g.free===0&&g.tokens===100&&g.tech===1);
+  g.free=10000;
+  assert(!sim.tune()&&g.free===10000);
   for(const rank of [1,4,8,15]){
     g.rank7=rank;
     assert(buySource(solar));
     assert(!buySource(solar));
   }
   g.world=1;g.tier=9;g.rank9=20;g.gateway=true;
-  assert(sim.tune()&&sim.tune()&&!sim.tune());
+  assert(sim.tune()&&g.tech===2&&!sim.tune());
   assert.equal(sim.batchQuote(36).cost,0);
   g.free=100000;
   assert.equal(sim.batchQuote(36).cost,1200);
@@ -397,7 +408,7 @@ for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
   assert.equal(g.done,5*Math.floor(goal/100*1.6));
   const before=g.done;
   for(let j=0;j<3;j++)nodes.burst.onclick();
-  assert.equal(g.done-before,7*crewStats().work);
+  assert.equal(g.done-before,7.5*crewStats().work);
   assert.equal(g.charge,0);
   g.done=sim.reviewGoal(goal)-1;
   assert(!sim.ready());
@@ -434,4 +445,29 @@ for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
   sim.settleAway(120000);
   assert.equal(g.cash,price+3n*reserve);
   console.log('Cloud budget, fractional clock, pause and completion passed');
+}
+{
+  const g=Object.assign(state(),{world:12,tier:9,rank9:40,review:true,mergeQueue:true,tech:10,tickets:17,free:20000});
+  const goal=sim.target(9);
+  g.done=goal/100*89-1;
+  assert.equal(sim.ticketsReady(),0);
+  sim.advance(1);
+  assert.equal(sim.ticketsReady(),1);
+  sim.deliverTickets();
+  assert.equal(g.tickets,18);
+  assert(!sim.ready());
+  assert.equal(g.free,0);
+  sim.advance(goal/100);
+  assert(sim.ready());
+}
+{
+  const g=Object.assign(state(),{tier:3,rank3:15,solo:true,factory:3,pool:1,cash:10n**14n});
+  assert.equal(production(),15);
+  const expectedSupply=production(16);
+  const expected=crewStats(expectedSupply,3,1);
+  assert.equal(expectedSupply,16);
+  assert(upgrade(3,1));
+  assert.equal(production(),expectedSupply);
+  assert.deepEqual(crewStats(production()),expected);
+  console.log('Final ticket, early acceptance and pooled Token upgrade preview passed');
 }

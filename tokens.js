@@ -22,26 +22,25 @@ function migrateSources(data){
 }
 // A larger installed fleet produces longer prompts and more reusable completions.
 const promptScale=()=>1+Math.floor(crewStats(Infinity,-1,0,10).people/20);
-const sourceRate=s=>s.id==="pool"?Math.floor(crewStats().people/4):
+const sourceRate=(s,people)=>s.id==="pool"?Math.floor((people??crewStats().people)/4):
   s.id==="keys"||s.id==="cache"?s.unit*promptScale():s.unit;
 const supplyCurve={factory:[0,1,4,12,40],server:[0,6,16,32,60],farm:[0,20,48,96,160]};
-const supplyAt=(s,lv)=>supplyCurve[s.id]?.[lv]??sourceRate(s)*lv;
-const rawProduction=()=>sources.reduce((sum,s)=>sum+(s.event||!g[s.id]?0:supplyAt(s,g[s.id])),0);
+const supplyAt=(s,lv,people)=>supplyCurve[s.id]?.[lv]??sourceRate(s,people)*lv;
+const rawProduction=people=>sources.reduce((sum,s)=>sum+(s.event||!g[s.id]?0:supplyAt(s,g[s.id],people)),0);
 const inventoryBoost=base=>Math.min(100,Math.floor(base/2));
-const production=()=>{
-  const base=rawProduction();
+const production=people=>{
+  const base=rawProduction(people);
   return base+Math.ceil(base*g.quant/4)+(specialized(4)?inventoryBoost(base):0);
 };
 // Reserve space for the whole installed fleet. Standby must not erase stock.
 const capacity=()=>{
   const installed=crewStats(Infinity,-1,0,10).people;
-  const extra=g.pool*(Math.floor(installed/4)-Math.floor(crewStats().people/4));
-  const base=rawProduction()+extra;
+  const base=rawProduction(installed);
   return Math.max(120*(base+Math.ceil(base*g.quant/4)+(g.inventory?inventoryBoost(base):0)),(120*g.keys+300*g.cache)*(1+Math.floor(installed/20))+1600*g.recycle+(g.extract?450:0));
 };
 // Calibrated to the income when each blueprint first appears.
 const sourceBudget={
-  factory:[60,120,360,1600],keys:[35,140,540,1800],
+  factory:[60,120,360,900],keys:[35,140,540,1800],
   cache:[900,4200,12600,36000],server:[1800,7200,27000,81000],
   farm:[27000,108000,405000,1350000],pool:[360000,1440000,5400000,18000000],
   recycle:[540e6,1980e6,8280e6,27000e6],solar:[7200e6,28800e6,72000e6,396000e6],
@@ -51,6 +50,7 @@ const sourcePrice=s=>sourceBudget[s.id][g[s.id]]??Infinity;
 const availableSource=s=>g.agent&&(stage()>=s.at||g[s.id]>0);
 function sourceGate(s){
   const lv=g[s.id];
+  if(s.id==="pool"&&lv<4&&!sourceRate(s))return "在岗助手合计 4 级";
   if(!lv||lv>=4)return "";
   if(s.id==="orbit"){
     const world=2+lv;
@@ -76,7 +76,7 @@ function earnTokens(amount){
   return gain;
 }
 const sourceNotes={
-  factory:"本地推理 · 升至 3 级和 4 级，每次并行编译各多推进 0.25 秒。",
+  factory:"本地推理 · 每次并行编译额外推进 0.25 秒（三级）或 0.75 秒（满级）。",
   keys:"每装机 20 级多产一份。星际每分钟自动回放键盘宏，每级推进 1 秒，满级再加 1 秒。",
   cache:"每装机 20 级多产一份。星际到 20% 时读取缓存，每级推进 0.5%，满级再加 0.5%。",
   server:"云端推理 · 每级让满额云任务多跑 1 秒。",

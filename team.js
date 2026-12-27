@@ -18,7 +18,7 @@ const worldGoals=[125000,970000,3250000,6000000,9240000,12900000,
   17000000,21100000,25100000,28800000,32800000,37500000];
 const finished=()=>g.world===worlds.length&&g.victory;
 const scale=()=>Math.round(1.5**g.world*2**g.tech);
-const output=i=>BigInt(Math.round(9*1.5**g.world)*2**g.tech)*BigInt(power(i))*(i===0&&g.orders?4n:1n);
+const output=i=>BigInt(Math.round(9*1.5**g.world)*(g.world?2**g.tech:1))*BigInt(power(i))*(i===0&&g.orders?4n:1n);
 const countAt=i=>g["rank"+i];
 function upgradeCost(i,rank=countAt(i)){
   // Price in seconds of this model's base output. Never chase the wallet.
@@ -47,7 +47,9 @@ function upgrade(i,limit){
   return true;
 }
 const trainingPrice=()=>(specialized(7)?30:60)*2**g.tech;
-const trainingLimit=()=>Math.min(10,2*g.world);
+// Town starts with one local fine-tune. Launch carries it into the same 10-level ladder.
+const trainingLimit=()=>!g.agent?0:Math.max(1,Math.min(10,2*g.world));
+const nextTrainingWorld=()=>Math.floor(g.tech/2)+1;
 const canTune=()=>g.tech<trainingLimit()&&g.free>=trainingPrice();
 function tune(){
   if(!canTune())return false;
@@ -82,6 +84,8 @@ function crewStats(limit=Infinity,preview=-1,extra=0,width=slots()){
   // Support is paid at the lead's town rate. Do not compound it with space multipliers.
   const bonus=BigInt(Math.min(120,support))*BigInt(9*power(g.tier))/24n;
   pay+=bonus;
+  // Before launch the first tune runs locally. Once deployed, output() applies the full multiplier.
+  if(!g.world&&g.tech)pay+=(pay*8n+99n)/100n;
   if(g.distill)pay+=pay*BigInt(g.distill)/4n;
   return {people,work,support,bonus,
     pay:pay+(g.idle?pay*BigInt(routePercent())/100n:0n)};
@@ -191,7 +195,7 @@ function workTick(time,full){
 function canAutoWarp(full){
   return autoWarp()&&g.world&&g.tech===10&&g.warps<warpLimit()&&g.free>=60000+tokenReserve(full.people);
 }
-const warpPermille=()=>(specialized(4)?10:5)+g.farm+(senior(4)?3:0);
+const warpPermille=()=>(specialized(4)?10:5)+g.farm+(senior(4)?2:0);
 function useWarp(){
   if(!g.world||g.tech<10||ready()||g.free<60000||g.warps>=warpLimit())return;
   g.free-=60000;
@@ -359,9 +363,11 @@ function renderRanks(full){
       btn.classList.toggle("owned",g[role.key]&&on);
       btn.classList.toggle("buyable",affordable(role));
     }
-    const short=n&&prod<full.people+n;
+    const outputAfter=n&&on&&g.pool?production(full.people+n):prod;
+    const short=n&&on&&outputAfter<full.people+n;
+    const projectedStock=g.tokens+g.free+outputAfter;
     const key=[rank,on,n,g.tech,cost,g.world,g.idle,g.orders,g.route,full.pay,g.inference,
-      short?prod:0,short?supply:0,short?base:0,short?full.people:0].join("/");
+      short?outputAfter:0,short?projectedStock:0,short?base:0,short?full.people:0].join("/");
     const disabled=on&&(!n||g.cash<cost);
     if(b.disabled!==disabled)b.disabled=disabled;
     if(row._key===key)return;
@@ -373,7 +379,7 @@ function renderRanks(full){
     row.querySelector("p").textContent=n?"每秒 +"+fmt(crewStats(Infinity,i,n).pay-full.pay)+" 元 · 多用 "+n+" Token":"每秒消耗 "+rank+" Token";
     if(g.world&&on&&i<g.tier)row.querySelector("p").textContent+=" · 分担 "+Math.max(0,rank-10)+(n?" → "+Math.max(0,rank+n-10):"")+" 份推理";
     const warning=row.querySelector(".shortfall");
-    warning.textContent=short?"当前全队 +"+fmt(crewStats(supply,i,n).work-base)+" DPS · 满供还缺 "+(full.people+n-prod)+"/秒":"";
+    warning.textContent=short?"当前全队 +"+fmt(crewStats(projectedStock,i,n).work-base)+" DPS · 满供还缺 "+(full.people+n-outputAfter)+"/秒":"";
     if(!on){
       row.querySelector("b").textContent="\u5f85\u673a \u00b7 \u7b49\u5f85\u8c03\u7528";
       row.querySelector("p").textContent="\u4fdd\u7559\u7b49\u7ea7\uff0c\u4e0d\u6d88\u8017 Token\u3002";
@@ -422,7 +428,7 @@ function showTeam(){
     slots()<g.tier+1?"\u5728\u80fd\u529b\u9875\u63a5\u5165\u5f85\u673a\u5de5\u5177\u3002":"\u6bcf\u5347\u4e00\u7ea7\u591a\u7528 1 Token/\u79d2\u3002"));
   if(tab==="fuel")renderSources();
   setText($("balance"),short>0?"\u6bcf\u79d2\u7f3a "+short+" Token \u00b7 \u8fd8\u80fd\u6ee1\u4f9b "+fmt(Math.floor(stock/short))+" \u79d2":"\u6bcf\u79d2\u7ed3\u4f59 "+fmt(-short)+" Token");
-  setText($("techLevel"),"\u6a21\u578b\u5fae\u8c03 \u00b7 Lv."+g.tech);
+  setText($("techLevel"),"模型微调 · Lv."+g.tech+"/10");
   const batch=$("localBatch");
   setFlag(batch,"hidden",!g.tier||ready());
   if(!batch.hidden){
@@ -433,10 +439,18 @@ function showTeam(){
       "分布式推理 · "+clock+"。老助手分担 "+(q.cost/240)+"/"+q.slots+" 份。保留 8 万 Token 和 60 秒用量。"+forecast:
       "自动预编译 · "+clock+"。保留 60 秒用量，每次最多推进 "+(localLimit()+(specialized(4)?Math.floor(localLimit()/3):0))+" 秒。"+forecast);
   }
+  const limit=trainingLimit(),fee=trainingPrice(),missing=Math.max(0,fee-g.free);
+  const maxed=g.tech>=10,locked=g.tech>=limit;
+  const world=nextTrainingWorld();
+  const hint=maxed?"已完成全部微调。":locked?
+    "进入星际第 "+world+" 站后可升至 Lv."+(2*world)+"。":
+    "产线可用 "+fmt(g.free)+" / "+fmt(fee)+" Token · "+(missing?
+      "还差 "+fmt(missing)+(prod<=full.people&&!g.tokens?"，请扩建产线。":"。"):"可以微调");
+  setText($("tuneHint"),hint);
+  setText($("tuneEffect"),g.world?"每级基础收入翻倍，DPS 增加初始值的 20%。":
+    "小镇首级手动收入翻倍，团队收入 +8%。DPS 加初始值的 20%，按卡取整。进入星际后，团队加成改为基础收入翻倍。");
   setFlag($("train"),"disabled",!canTune());
-  setText($("tuneHint"),g.tech>=10?"":g.tech>=trainingLimit()?
-    "\u661f\u9645 "+(Math.floor(g.tech/2)+1)+" \u5f00\u653e\u4e0b\u4e24\u7ea7":"\u5f53\u524d\u53ef\u7814\u53d1\u81f3 Lv."+trainingLimit());
-  setButton($("train"),g.tech>=10?"已满级":"研发",g.tech<10?fmt(trainingPrice())+" Token":"");
+  setButton($("train"),maxed?"已满级":locked?"等星际 "+world:missing?"缺 Token":"微调",locked?"":fmt(fee)+" Token");
   setText($("researchInfo"),"研发 Token "+fmt(g.free)+" / "+fmt(capacity())+" · 手动购买 "+fmt(g.tokens)+" Token，Agent 优先消耗。");
   if(tab==="agents")renderRanks(full);
   if(tab==="abilities")renderAbilities();
@@ -457,6 +471,7 @@ function bindTeam(){
   $("train").onclick=()=>{
     tick();
     if(!tune())return;
+    notify("微调完成 · Lv."+g.tech+(g.world?"":" · 手动收入翻倍"));
     draw();
   };
 }

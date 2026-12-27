@@ -425,6 +425,8 @@ body,button,small,.stats b span{font-variant-numeric:tabular-nums}
   #localBatch{min-height:4lh}
   #researchInfo{min-height:3lh}
 }
+#tuneHint{min-height:2lh;box-sizing:content-box;font-weight:bold;line-height:1.45;color:#175c4c}
+#tuneSource{padding-top:0;padding-bottom:2px}
 #models #samples{min-height:2lh}
 @media(max-width:850px){
   footer{display:grid}

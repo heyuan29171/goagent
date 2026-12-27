@@ -64,11 +64,13 @@ function advance(amount){
 // Tickets accrue at progress boundaries, including those crossed offline.
 const ticketJobs=["核对配送地址","校准换乘时间","复核译文","同步街区地图","备份月面数据","联调供水站","校验航线","调平能源负载","测试星际时钟","复核轨道分配","重跑宇宙样本","合并星系分支"];
 const ticketCost=20000;
+// Leave a full percentage point to turn in the last ticket before automatic acceptance.
+const ticketThreshold=n=>Math.min(5*n,reviewPercent()-1);
 function ticketsReady(){
   if(!g.world||g.tech<10||ready())return 0;
   const goal=target(9);
   const remaining=(reviewGoal(goal))-g.done;
-  const unlocked=Math.min(18,Math.floor(g.done/(goal/20)));
+  const unlocked=g.done>=goal/100*ticketThreshold(18)?18:Math.floor(g.done/(goal/20));
   return Math.max(0,Math.min(unlocked-g.tickets,Math.floor(g.free/ticketCost),Math.ceil(remaining/(goal/400))));
 }
 function deliverTickets(){
@@ -83,11 +85,12 @@ function renderTickets(){
   const panel=$("nextAction"),btn=$("actionGo");
   setFlag(panel,"hidden",!g.world||ready());
   if(panel.hidden)return;
-  const n=ticketsReady(),pct=Math.min(90,(g.tickets+1)*5);
-  const next=g.tech<10?"微调升到 10 级后开放工单":g.tickets===18?"本关工单已清空":g.done<target(9)/100*pct?"下张工单 "+pct+"% · 每单 +0.25%":"每单 2 万 Token，现有 "+fmt(g.free);
+  const n=ticketsReady(),pct=ticketThreshold(Math.min(18,g.tickets+1));
+  const capped=g.tech<10&&g.tech>=trainingLimit();
+  const next=capped?"本站微调已满，下站继续。":g.tech<10?"微调升到 10 级后开放工单":g.tickets===18?"本关工单已清空":g.done<target(9)/100*pct?"下张工单 "+pct+"% · 每单 +0.25%":"每单 2 万 Token，现有 "+fmt(g.free);
   setText($("actionInfo"),ticketJobs[g.world-1]+" · "+g.tickets+"/18\n"+(n?"消耗 "+fmt(n*ticketCost)+" Token · 推进 "+n/4+"%":next));
-  setText(btn,n?"交付 "+n+" 单":g.tech<10?"去微调":g.tickets===18?"已完成":g.done<target(9)/100*pct?"未开放":"缺 Token");
-  setFlag(btn,"disabled",!n&&g.tech===10);
+  setText(btn,n?"交付 "+n+" 单":capped?"等下一站":g.tech<10?"去微调":g.tickets===18?"已完成":g.done<target(9)/100*pct?"未开放":"缺 Token");
+  setFlag(btn,"disabled",capped||(!n&&g.tech===10));
 }
 function updateLab(){
   const i=g.tier,end=i===9;
@@ -125,7 +128,7 @@ function updateLab(){
   if(g.world&&g.tech===10&&!ready())state.push("跃迁 "+g.warps+"/"+warpLimit());
   setText($("toolState"),state.join(" · "));
   const finishAt=reviewGoal(target(i));
-  const nextJob=g.world&&g.tech===10&&g.tickets<18?target(9)/20*(g.tickets+1):0;
+  const nextJob=g.world&&g.tech===10&&g.tickets<18?target(9)/100*ticketThreshold(g.tickets+1):0;
   const untilJob=nextJob>g.done&&nextJob<finishAt;
   const seconds=live.work?Math.ceil(((untilJob?nextJob:finishAt)-g.done)/live.work):0;
   const eta=seconds<60?seconds+" \u79d2":seconds<3600?Math.ceil(seconds/60)+" \u5206":fmt(seconds/3600)+" \u5c0f\u65f6";
@@ -171,7 +174,7 @@ function updateLab(){
     "\u6bcf\u79d2\u8fd8\u5dee "+shortage+" Token\u3002\u5347\u7ea7\u4ea7\u7ebf\uff0c\u6216\u5148\u624b\u52a8\u4e70\u4e00\u5305\u3002":
     !rankReady()?toolNames[i]+" \u8fd8\u5dee "+(minRank(i)-countAt(i))+" \u7ea7\u3002\u6512\u591f "+fmt(upgradeCost(i))+" \u5143\u5c31\u80fd\u518d\u5347\u4e00\u7ea7\u3002":
     finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(BigInt(fee(i))-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
-    g.world?(g.tech<10?(g.tech<trainingLimit()?"在 Token 来源里微调，每个星际项目开放两级。":"本关微调已完成。下一关再开放两级，满级后开启跃迁和工单。"):"每推进 5% 解锁一张工单，每单花 2 万 Token 推进 0.25%，可攒着一起交。"):
+    g.world?(g.tech<10?(g.tech<trainingLimit()?"到 Token 来源页用产线结余微调，本站可升至 Lv."+trainingLimit()+"。":"本关微调已完成。下一关再开放两级，满级后开启跃迁和工单。"):"每推进 5% 解锁一张工单，每单花 2 万 Token 推进 0.25%，可攒着一起交。"):
     "升级 Agent 或在专精卡查看触发方式。");
 }
 function compileBatch(live,count,time){

@@ -70,10 +70,10 @@ const autoWarp=()=>g.idle&&(specialized(4)||veteran(4));
 const autoBatchSize=()=>!g.idle?0:specialized(6)?2:veteran(2)?1:0;
 const compileLimit=()=>specialized(6)?50:25;
 const routePercent=()=>specialized(8)?45:25;
-const compileSeconds=()=>(g.idle?(specialized(6)?3:1):(specialized(6)?5:3))+g.recycle/2+g.incremental/2+(senior(6)?0.5:0)+Math.max(0,g.factory-2)/4;
+const compileSeconds=()=>(g.idle?(specialized(6)?3:1):(specialized(6)?5:3))+g.recycle/2+g.incremental/2+(senior(6)?0.5:0)+(g.factory===4?0.75:g.factory===3?0.25:0);
 const mentorNotes=[
   "满额云任务再加 1 秒","缓存命中时再推进 1%","每次日志重放多推进 0.25%",
-  "满员测试上限升至 5.5%","每次跃迁再推进 0.3%","每次推理再推进 0.2%",
+  "满员测试上限升至 5.5%","每次跃迁再推进 0.2%","每次推理再推进 0.2%",
   "每次编译多推进 0.5 秒","成果复用上限升到 7%","满额路由再分担 1 秒"
 ];
 const senior=i=>countAt(i)>=30&&specialized(i);
