@@ -147,7 +147,7 @@ function bindResearch(){
   const help=document.createElement("button");
   help.id="studyHelp";
   help.hidden=true;
-  $("models").querySelector(".labIntro").append(help);
+  $("studyStatus").append(help);
   help.onclick=()=>{
     const go=help._go;
     if(!go)return;
@@ -160,9 +160,19 @@ function bindResearch(){
     row.innerHTML='<div><h3></h3><p></p></div><button></button>';
     row.querySelector("p").textContent=desc;
     row.id="branch-"+key;
-    row.lastElementChild.onclick=()=>{
+    const button=row.lastElementChild;
+    button.onclick=event=>{
       tick();
+      const deploying=g.training===i+1;
       if(trainModel(i+1)){
+        // Deployment turns this same control into a purchase. Ignore a trailing pointer tap.
+        if(deploying&&event.detail){
+          button.dataset.deployed="true";
+          setTimeout(()=>{
+            delete button.dataset.deployed;
+            if($("models").open)renderResearch();
+          },350);
+        }
         rebirthError="";
         draw();
       }
@@ -199,6 +209,11 @@ function renderResearch(){
   for(const [i,[key,title]] of branches.entries()){
     const row=$("branch-"+key),btn=row.lastElementChild,active=g.training===i+1;
     setText(row.querySelector("h3"),title+" \u00b7 Lv."+g[key]+"/6");
+    if(btn.dataset.deployed&&!g.training){
+      setFlag(btn,"disabled",true);
+      setText(btn,"已部署");
+      continue;
+    }
     setFlag(btn,"disabled",!!(g.training?!active||!readyModel:!count||g[key]>=6||g.free<cost));
     setText(btn,g[key]>=6?"\u6ee1\u7ea7":active?readyModel?"\u90e8\u7f72":stalled?"\u5f85\u5f00\u5de5":"\u8bad\u7ec3\u4e2d":g.training?"\u5fd9\u788c\u4e2d":!g.epoch?"\u8f6c\u751f\u540e":!count?"\u7f3a\u6837\u672c":g.free<cost?"\u7f3a Token":"\u8bad\u7ec3");
   }

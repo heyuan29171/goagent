@@ -101,6 +101,7 @@ function bindViewer(){
     $("listing").textContent=Array.from({length:to-from},(_,k)=>
       (""+(from+k+1)).padStart(String(to).length)+"  "+plainLine(from+k)).join("\n");
     $("listing").scrollTop=0;
+    $("listing").scrollLeft=0;
     $("range").textContent=(from+1)+"\u2013"+to+" / "+count;
     $("earlier").disabled=page===0;
     $("later").disabled=to===count;
@@ -126,6 +127,7 @@ function bindViewer(){
       from=all?0:index;
       to=all||jump.selectedIndex===jump.options.length-2?count:Number(jump.options[jump.selectedIndex+1].value);
       $("consoleOut").textContent="▶ "+jump.selectedOptions[0].text;
+      $("consoleOut").scrollLeft=0;
       page=Math.floor(index/size);
       renderPage();
       $("listing").scrollTop=index%size*parseFloat(getComputedStyle($("listing")).lineHeight);
@@ -134,6 +136,9 @@ function bindViewer(){
     $("fileNote").textContent=(g.restored?"\u524d "+g.restored+" \u884c\u7531\u65e7\u5b58\u6863\u8fd8\u539f\u3002":"")+"\u672c\u6b21\u5feb\u7167 \u00b7 \u6e38\u620f\u5185\u6a21\u62df\u8fd0\u884c";
     $("consoleOut").textContent="\u70b9\u51fb\u8fd0\u884c\uff0c\u67e5\u770b\u6700\u8fd1 80 \u884c\u8f93\u51fa\u3002";
     $("viewer").showModal();
+    $("viewer").scrollTop=0;
+    $("listing").scrollLeft=0;
+    $("consoleOut").scrollLeft=0;
     $("listing").scrollTop=$("listing").scrollHeight;
   }
   $("showBuild").onclick=$("viewCode").onclick=open;
@@ -142,6 +147,7 @@ function bindViewer(){
   $("exitViewer").onclick=()=>$("viewer").close();
   $("runCode").onclick=()=>{
     $("consoleOut").textContent=executeLines(to,from);
+    $("consoleOut").scrollLeft=0;
     $("consoleOut").scrollTop=$("consoleOut").scrollHeight;
   };
 }

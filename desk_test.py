@@ -13,6 +13,35 @@ localStorage.setItem('goagent.v1',JSON.stringify({version:12,ai:true,agent:true,
   savedAt:1208000,worked:1584,start5:1000}));"""
 
 
+def check_late(browser,url,tap):
+    p=browser.new_page(viewport={"width":390,"height":700},is_mobile=True,has_touch=True,
+                       reduced_motion="reduce")
+    p.add_init_script(SEED+"""
+      const saved=JSON.parse(localStorage["goagent.v1"]);
+      Object.assign(saved,{epoch:6,distill:6,quant:6,inference:5,tier:9,rank9:40,world:12,
+        tech:10,done:10,tickets:15,free:1199,launched:true,cash:'987654321012345678901234567890'});
+      localStorage["goagent.v1"]=JSON.stringify(saved);
+    """+("window.tap={};" if tap else ""))
+    p.goto(url)
+    for width in [280,300,319,320,350,375,393,430,520,521,660,768,850,851,1366]:
+        p.set_viewport_size({"width":width,"height":700})
+        issues=p.evaluate("""()=>{
+          const problems=[],box=s=>document.querySelector(s).getBoundingClientRect();
+          const e=box('#code'),label=box('.cta');
+          if(label.left<e.left||label.right>e.right)problems.push('clipped pay');
+          for(const el of document.querySelectorAll('#dock button,#quickPay,#quickLabel,#settings,#viewCode')){
+            const r=el.getBoundingClientRect();
+            if(!r.width)continue;
+            if(r.left<-.5||r.right>innerWidth+.5||el.scrollWidth>el.clientWidth+1)problems.push(el.id);
+          }
+          if(document.documentElement.scrollWidth>innerWidth+1)problems.push("page overflow");
+          if(window.tap&&box("#settings").right>innerWidth-96)problems.push("menu");
+          return problems
+        }""")
+        assert not issues,(width,issues)
+    p.close()
+
+
 def check(browser, url, tap):
     p=browser.new_page(viewport={"width":393,"height":852},is_mobile=True,has_touch=True,
                        reduced_motion="reduce")
@@ -76,12 +105,13 @@ def check(browser, url, tap):
         }""")
     assert not errors,errors
     p.close()
+    check_late(browser,url,tap)
 
 
 with TemporaryDirectory() as tmp,sync_playwright() as w:
     b=w.chromium.launch(channel='chrome')
     check(b,Path(__file__).with_name('index.html').resolve().as_uri(),False)
-    print("PASS: 13 widths, screen alignment, code preview, controls, offline result and project 5 chat")
+    print("PASS: 13 desk and 15 endgame widths, code, controls, offline amount and project 5 chat")
     for name in sys.argv[1:]:
         with ZipFile(name) as z:
             f=Path(tmp)/Path(name).with_suffix('.html').name

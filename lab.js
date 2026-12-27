@@ -83,15 +83,40 @@ function deliverTickets(){
 }
 function renderTickets(){
   const panel=$("nextAction"),btn=$("actionGo");
-  setFlag(panel,"hidden",!g.world||ready());
+  setFlag(panel,"hidden",!g.world);
   if(panel.hidden)return;
+  const summary=ticketJobs[g.world-1]+" · "+g.tickets+"/18\n";
+  // Keep the next station's button out from under a second tap on the last ticket.
+  if(ready()){
+    setText($("actionInfo"),summary+(finished()?"已征服宇宙":g.world===worlds.length?"终章已验收":"可前往下一站"));
+    setText(btn,"已验收");
+    setFlag(btn,"disabled",true);
+    return;
+  }
   const n=ticketsReady(),pct=ticketThreshold(Math.min(18,g.tickets+1));
   const capped=g.tech<10&&g.tech>=trainingLimit();
   const next=capped?"本站微调已满，下站继续。":g.tech<10?"微调升到 10 级后开放工单":g.tickets===18?"本关工单已清空":g.done<target(9)/100*pct?"下张工单 "+pct+"% · 每单 +0.25%":"每单 2 万 Token，现有 "+fmt(g.free);
-  setText($("actionInfo"),ticketJobs[g.world-1]+" · "+g.tickets+"/18\n"+(n?"消耗 "+fmt(n*ticketCost)+" Token · 推进 "+n/4+"%":next));
+  setText($("actionInfo"),summary+(n?"消耗 "+fmt(n*ticketCost)+" Token · 推进 "+n/4+"%":next));
   setText(btn,n?"交付 "+n+" 单":capped?"等下一站":g.tech<10?"去微调":g.tickets===18?"已完成":g.done<target(9)/100*pct?"未开放":"缺 Token");
   setFlag(btn,"disabled",capped||(!n&&g.tech===10));
 }
+function projectHint(shortage){
+  const i=g.tier;
+  if(finished())return "所有项目已完成。";
+  if(ready()&&rankReady()){
+    if(g.world===worlds.length)return "终章已验收，点「征服宇宙」。";
+    if(i===9)return g.world?"点「继续」进入下一站。":"点「发布小镇」进入星际。";
+    return g.cash<fee(i)?"再赚 "+fmt(BigInt(fee(i))-g.cash)+" 元解锁新 Agent。":"可以解锁新 Agent 了。";
+  }
+  if(shortage>0)return "每秒还差 "+shortage+" Token。升级产线，或先手动买一包。";
+  if(!rankReady())return toolNames[i]+" 还差 "+(minRank(i)-countAt(i))+" 级。攒够 "+fmt(upgradeCost(i))+" 元就能再升一级。";
+  if(!g.world)return "升级 Agent 或在专精卡查看触发方式。";
+  if(g.tech<10)return g.tech<trainingLimit()?"到 Token 来源页用产线结余微调，本站可升至 Lv."+trainingLimit()+"。":"本关微调已完成。下一关再开放两级，满级后开启跃迁和工单。";
+  if(g.tickets>=18)return "本站工单已交完，进度到 "+reviewPercent()+"% 即可验收。";
+  const pct=ticketThreshold(g.tickets+1);
+  return (g.done<target(9)/100*pct?"进度到 "+pct+"% 解锁下张工单。":"已有工单，可攒着一起交。")+"每单用 2 万 Token 推进 0.25%。";
+}
+const retryBonus=count=>g.compiles%4+count>=4?retrySeconds():0;
 function updateLab(){
   const i=g.tier,end=i===9;
   setFlag($("lab"),"hidden",!g.agent);
@@ -110,7 +135,7 @@ function updateLab(){
     setText($("cloudTimer"),ready()?"已停租":!g.cloud?"已关闭":!live.work?"等 Token":(60-g.cycle%60)+" 秒后结算");
     const reserve=quote.reserve>60n*live.pay?"为专精留 "+fmt(quote.reserve)+" 元":"预留 60 秒收入";
     setText($("cloudInfo"),"每工作 60 秒最多花 "+fmt(quote.price)+" 元，推进 "+quote.seconds+" 秒。"+reserve+"，钱少就按比例租。");
-    const context=contextLimit()?" · 下关压缩包 +"+Math.floor(g.contextTokens/12000)+"%":"";
+    const context=g.world<worlds.length&&contextLimit()?" · 下关压缩包 +"+Math.floor(g.contextTokens/12000)+"%":"";
     setText($("cloudDetail"),(g.cloud&&!ready()&&live.work?"按当前余额可租 "+fmt(quote.cost)+" 元，推进 "+fmt(quote.work)+" 格":"暂停时不扣费")+context);
   }
   renderTickets();
@@ -124,7 +149,8 @@ function updateLab(){
     "\u5de5\u574a\u8d44\u91d1 "+fmt(Math.min(Number(g.cash),fee(0)))+" / "+fmt(fee(0))+" \u5143");
   setFlag($("tools"),"hidden",i<3);
   const state=[g.idle?"托管":"结对"];
-  if(i>=6&&!ready())state.push(autoBatchSize()?(autoBatchSize()===2?"连编 ":"自动编译 ")+g.charge+"/"+compileLimit():g.charge>=25?"可编译":"编译 "+g.charge+"/25");
+  const charge=g.charge+"/"+compileLimit(),auto=autoBatchSize();
+  if(i>=6&&!ready())state.push((auto===2?"连编 ":auto?"自动编译 ":"编译 ")+charge);
   if(g.world&&g.tech===10&&!ready())state.push("跃迁 "+g.warps+"/"+warpLimit());
   setText($("toolState"),state.join(" · "));
   const finishAt=reviewGoal(target(i));
@@ -136,19 +162,20 @@ function updateLab(){
   if(g.world&&!ready()){
     setText($("steps"),(100*g.done/target(9)).toFixed(2)+"% · "+(reviewPercent())+"% 验收");
   }
-  setFlag($("warp"),"hidden",!g.world||g.tech<10||ready());
-  setFlag($("warp"),"disabled",g.free<60000||g.warps>=warpLimit());
-  setText($("warp"),g.warps>=warpLimit()?"\u672c\u5173\u8dc3\u8fc1\u5df2\u7528\u5b8c":(autoWarp()?"\u81ea\u52a8\u8dc3\u8fc1\u5df2\u5f00 \u00b7 ":"")+"\u8dc3\u8fc1 +"+fmt(warpPermille()/10)+"% \u00b7 6\u4e07 Token \u00b7 \u5269 "+Math.max(0,warpLimit()-g.warps)+" \u6b21");
+  setFlag($("warp"),"hidden",!g.world||g.tech<9||(g.tech===9&&trainingLimit()<10));
+  setFlag($("warp"),"disabled",ready()||g.tech<10||g.free<60000||g.warps>=warpLimit());
+  setText($("warp"),ready()?"本站已验收":g.tech<10?"微调到 10 级后可跃迁":g.warps>=warpLimit()?"本关跃迁已用完":
+    (autoWarp()?"自动跃迁已开 · ":"")+"跃迁 +"+fmt(warpPermille()/10)+"% · 6万 Token · 剩 "+Math.max(0,warpLimit()-g.warps)+" 次");
   $("pair").classList.toggle("selected",!g.idle);
   $("idle").classList.toggle("selected",g.idle);
   setText($("explain"),g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002");
-  setFlag($("burst"),"hidden",i<6||ready());
-  setFlag($("burst"),"disabled",g.charge<25||!live.work);
-  setText($("burst"),autoBatchSize()===1?"托管编译 · "+g.charge+"/25 秒":autoBatchSize()===2?"\u6258\u7ba1\u8fde\u7f16 \u00b7 "+g.charge+"/50 \u79d2":g.charge<25?"\u5e76\u884c\u7f16\u8bd1 \u00b7 \u5145\u80fd "+g.charge+"/25 \u79d2":
-    "\u7f16\u8bd1 \u00d7"+Math.floor(g.charge/25)+" \u00b7 \u672c\u6b21\u63a8\u8fdb "+compileSeconds()+" \u79d2\uff0c\u9886\u53d6\u989d\u5916\u6536\u5165");
+  setFlag($("burst"),"hidden",i<6||(!g.world&&ready()));
+  setFlag($("burst"),"disabled",ready()||g.charge<25||!live.work);
+  setText($("burst"),ready()?"本站已验收":g.charge<25?(auto===2?"托管连编":auto?"托管编译":"并行编译")+" · 充能 "+charge+" 秒":
+    !live.work?"编译等待 Token":"编译 1 次 · 用 25 秒充能 · 推进 "+(compileSeconds()+retryBonus(1))+" 秒");
   setText($("offer"),end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
     "\u89e3\u9501 "+toolNames[i+1]);
-  let info=end?(finished()?"\u770b\u770b\u4f60\u5199\u8fc7\u7684\u4ee3\u7801\u3002":"\u5b8c\u6210\u9879\u76ee\u540e\u524d\u5f80\u4e0b\u4e00\u7ad9\u3002"):
+  let info=end?(finished()?"看看你写过的代码。":g.world===worlds.length?"验收后，点「征服宇宙」。":ready()?"项目已验收，可以交付。":"完成项目后前往下一站。"):
     "+"+fmt(dps(i+1,1))+" DPS \u00b7 +"+fmt(output(i+1))+" \u5143/\u79d2";
   if(!rankReady())info=toolNames[i]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
   if(!end)info+=" \u00b7 "+projects[i+1][1]+" \u6a21\u578b \u00b7 "+agentSkills[i+1].split(" \u00b7 ")[0];
@@ -169,18 +196,13 @@ function updateLab(){
     (ready()?"\u89e3\u9501":"\u5148\u5b8c\u6210\u9879\u76ee")+" \u00b7 "+fmt(fee(i))+" \u5143");
   if(!rankReady())setText($("acquire"),"\u5148\u5347\u5230 Lv."+minRank(i));
   if(!g.tier)return;
-  setText($("hintTitle"),shortage>0?"\u4ea7\u7ebf\u4e0d\u8db3":"\u4e0b\u4e00\u6b65");
-  setText($("hint"),shortage>0?
-    "\u6bcf\u79d2\u8fd8\u5dee "+shortage+" Token\u3002\u5347\u7ea7\u4ea7\u7ebf\uff0c\u6216\u5148\u624b\u52a8\u4e70\u4e00\u5305\u3002":
-    !rankReady()?toolNames[i]+" \u8fd8\u5dee "+(minRank(i)-countAt(i))+" \u7ea7\u3002\u6512\u591f "+fmt(upgradeCost(i))+" \u5143\u5c31\u80fd\u518d\u5347\u4e00\u7ea7\u3002":
-    finished()?"\u6240\u6709\u9879\u76ee\u5df2\u5b8c\u6210\u3002":ready()?(end?"\u8fdb\u5165\u4e0b\u4e00\u7ad9\u3002":g.cash<fee(i)?"\u518d\u8d5a "+fmt(BigInt(fee(i))-g.cash)+" \u5143\u89e3\u9501\u65b0 Agent\u3002":"\u53ef\u4ee5\u89e3\u9501\u65b0 Agent \u4e86\u3002"):
-    g.world?(g.tech<10?(g.tech<trainingLimit()?"到 Token 来源页用产线结余微调，本站可升至 Lv."+trainingLimit()+"。":"本关微调已完成。下一关再开放两级，满级后开启跃迁和工单。"):"每推进 5% 解锁一张工单，每单花 2 万 Token 推进 0.25%，可攒着一起交。"):
-    "升级 Agent 或在专精卡查看触发方式。");
+  setText($("hintTitle"),shortage>0&&!(ready()&&rankReady())?"产线不足":"下一步");
+  setText($("hint"),projectHint(shortage));
 }
 function compileBatch(live,count,time){
   if(!live.work||g.charge<count*25||ready())return 0n;
   g.charge-=count*25;
-  const retry=(g.compiles%4+count>=4)?retrySeconds():0;
+  const retry=retryBonus(count);
   g.compiles+=count;
   const seconds=count*compileSeconds();
   advance(Math.floor((seconds+retry)*live.work));
@@ -193,6 +215,7 @@ function compileBatch(live,count,time){
 function bindLab(){
   $("actionGo").onclick=()=>{
     tick();
+    if(!g.world||ready()||(g.tech<10&&g.tech>=trainingLimit()))return;
     if(g.tech<10){openTab("fuel","train");return;}
     deliverTickets();
     draw();

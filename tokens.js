@@ -28,10 +28,9 @@ const supplyCurve={factory:[0,1,4,12,40],server:[0,6,16,32,60],farm:[0,20,48,96,
 const supplyAt=(s,lv,people)=>supplyCurve[s.id]?.[lv]??sourceRate(s,people)*lv;
 const rawProduction=people=>sources.reduce((sum,s)=>sum+(s.event||!g[s.id]?0:supplyAt(s,g[s.id],people)),0);
 const inventoryBoost=base=>Math.min(100,Math.floor(base/2));
-const production=people=>{
-  const base=rawProduction(people);
-  return base+Math.ceil(base*g.quant/4)+(specialized(4)?inventoryBoost(base):0);
-};
+const productionFrom=base=>base+Math.ceil(base*g.quant/4)+(specialized(4)?inventoryBoost(base):0);
+const production=people=>productionFrom(rawProduction(people));
+const afterSourceUpgrade=(s,base=rawProduction())=>productionFrom(base-supplyAt(s,g[s.id])+supplyAt(s,g[s.id]+1));
 // Reserve space for the whole installed fleet. Standby must not erase stock.
 const capacity=()=>{
   const installed=crewStats(Infinity,-1,0,10).people;
@@ -103,18 +102,24 @@ function renderSources(){
     }
   }
   $("factoryLevel").textContent=sources.filter(s=>g[s.id]).length+" / "+sources.length+" \u5df2\u89e3\u9501";
+  const boosted=g.quant||specialized(4),base=rawProduction(),total=productionFrom(base);
   let preview=false;
   sources.forEach((s,k)=>{
     const row=list.children[k],lv=g[s.id],rate=sourceRate(s);
     const open=availableSource(s),button=row.querySelector("button");
     const gate=open?sourceGate(s):"";
-    const key=[lv,rate,open,preview,gate,g.cash>=sourcePrice(s)].join("/");
+    // Both bonuses round on the whole line. Quote the change in total production.
+    const showGain=boosted&&!s.event;
+    const gain=showGain&&lv<4?afterSourceUpgrade(s,base)-total:0;
+    const key=[lv,rate,open,preview,gate,showGain,gain,g.cash>=sourcePrice(s)].join("/");
     if(row._key===key){if(!open)preview=true;return;}
     row._key=key;
     row.hidden=!open&&preview;
     if(!open)preview=true;
     row.querySelector("h3").textContent=s.name+(lv?" \u00b7 Lv."+lv:"");
-    row.querySelector("b").textContent=(s.event?s.event+" +":"")+fmt(supplyAt(s,lv))+(lv<4?" \u2192 "+fmt(supplyAt(s,lv+1)):"")+(s.event?" Token":" Token/\u79d2");
+    row.querySelector("b").textContent=showGain?
+      "基础 "+fmt(supplyAt(s,lv))+(lv<4?" · "+(lv?"升级":"解锁")+"后 +"+fmt(gain):"")+" Token/秒":
+      (s.event?s.event+" +":"")+fmt(supplyAt(s,lv))+(lv<4?" → "+fmt(supplyAt(s,lv+1)):"")+(s.event?" Token":" Token/秒");
     row.querySelector("p").textContent=!open?"\u9700\u8981 "+(s.at<=9?toolNames[s.at]:worlds[s.at-10][0]):
       sourceNotes[s.id]+(gate?" 下一级需 "+gate:"");
     button.disabled=!canBuySource(s);

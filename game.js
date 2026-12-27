@@ -184,7 +184,12 @@ function showProfit(now){
 }
 const delegating=()=>g.tier>=5;
 function setText(el,value){
-  if(el.textContent!==value)el.textContent=value;
+  if(el.textContent===value)return;
+  // Replacing the only text node can briefly collapse a row and clamp scrollY
+  // in WebKit. Keep it in place while changing live values.
+  const text=el.firstChild;
+  if(value!==""&&text?.nodeType===3&&!text.nextSibling)text.data=value;
+  else el.textContent=value;
 }
 function setFlag(el,key,value){
   if(el[key]!==value)el[key]=value;
@@ -193,6 +198,11 @@ function setButton(el,label,detail=""){
   if(el._label===label&&el._detail===detail)return;
   el._label=label;
   el._detail=detail;
+  if(detail&&el.firstChild?.nodeType===3&&el.lastElementChild?.tagName==="SMALL"){
+    if(el.firstChild.data!==label)el.firstChild.data=label;
+    setText(el.lastElementChild,detail);
+    return;
+  }
   el.textContent=label;
   if(detail){
     const small=document.createElement("small");
@@ -222,9 +232,9 @@ function draw(){
   setText($("quickLabel"),prompt?label:"\u5199\u4ee3\u7801");
   if($("code").getAttribute?.("aria-label")!==label)$("code").setAttribute?.("aria-label",label);
   $("quickCode").classList.toggle("promptMode",prompt);
-  setText($("pluginTech"),prompt?"\u63d0\u793a\u8bcd\u6a21\u677f \u00b7 \u628a\u6574\u6bb5\u9700\u6c42\u538b\u6210\u4e24\u4e2a\u5b57\u3002":
-    ["\u4ee3\u7801\u7247\u6bb5 \u00b7 \u5c11\u6572\u51e0\u6b21\u952e\u3002","\u8bed\u6cd5\u6811\u5206\u6790 \u00b7 \u62ec\u53f7\u4ea4\u7ed9\u63d2\u4ef6\u3002","\u667a\u80fd\u91cd\u6784 \u00b7 \u53d8\u91cf\u540d\u7ec8\u4e8e\u80fd\u770b\u61c2\u4e86\u3002","\u667a\u80fd\u91cd\u6784\u5df2\u542f\u7528\u3002"][g.level]);
   if(g.level>=2)setText($("pluginTech"),(g.level<3?"升至三级":"智能重构已启用")+" · 星际项目到 50% 时自动消除重复代码，推进 2%。");
+  else setText($("pluginTech"),prompt?"\u63d0\u793a\u8bcd\u6a21\u677f \u00b7 \u628a\u6574\u6bb5\u9700\u6c42\u538b\u6210\u4e24\u4e2a\u5b57\u3002":
+    ["\u4ee3\u7801\u7247\u6bb5 \u00b7 \u5c11\u6572\u51e0\u6b21\u952e\u3002","\u8bed\u6cd5\u6811\u5206\u6790 \u00b7 \u62ec\u53f7\u4ea4\u7ed9\u63d2\u4ef6\u3002","\u667a\u80fd\u91cd\u6784 \u00b7 \u53d8\u91cf\u540d\u7ec8\u4e8e\u80fd\u770b\u61c2\u4e86\u3002","\u667a\u80fd\u91cd\u6784\u5df2\u542f\u7528\u3002"][g.level]);
   showProfit(performance.now());
   const rate=clickPay();
   setText($("cash"),wallet());
@@ -234,7 +244,9 @@ function draw(){
   setText($("gain"),"+"+fmt(rate)+" \u5143");
   setText($("level"),"Lv."+g.level);
   setText($("effect"),fmt(rate)+(g.level<3?" \u2192 "+fmt(rate+scale()):"")+" \u5143/\u6b21");
-  setText($("agentHint"),g.ai?"\u81ea\u52a8\u6267\u884c \u00b7 1 DPS\uff0c\u6bcf\u79d2\u7528 1 Token\u3002":"\u5148\u89e3\u9501 TRAY\uff0c\u8ba9 AI \u4ece\u8865\u5168\u5230\u63a5\u624b\u4efb\u52a1\u3002");
+  const baseRank=g.agent?countAt(0):1;
+  setText($("agentHint"),!g.ai?"先解锁 TRAY，让 AI 从补全到接手任务。":g.agent&&!participating(0)?"待机中，不消耗 Token。":
+    "满供 "+fmt(dps(0,baseRank))+" DPS，每秒用 "+baseRank+" Token。");
   card("plugin","\u5347\u7ea7",g.level===3);
   card("ai","\u89e3\u9501",g.ai);
   card("agent","\u89e3\u9501",g.agent);

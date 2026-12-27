@@ -70,14 +70,15 @@ const autoWarp=()=>g.idle&&(specialized(4)||veteran(4));
 const autoBatchSize=()=>!g.idle?0:specialized(6)?2:veteran(2)?1:0;
 const compileLimit=()=>specialized(6)?50:25;
 const routePercent=()=>specialized(8)?45:25;
-const compileSeconds=()=>(g.idle?(specialized(6)?3:1):(specialized(6)?5:3))+g.recycle/2+g.incremental/2+(senior(6)?0.5:0)+(g.factory===4?0.75:g.factory===3?0.25:0);
+const compileSeconds=(idle=g.idle,split=specialized(6))=>(idle?(split?3:1):(split?5:3))+
+  g.recycle/2+g.incremental/2+(split&&countAt(6)>=30?0.5:0)+(g.factory===4?0.75:g.factory===3?0.25:0);
 const mentorNotes=[
   "满额云任务再加 1 秒","缓存命中时再推进 1%","每次日志重放多推进 0.25%",
   "满员测试上限升至 5.5%","每次跃迁再推进 0.2%","每次推理再推进 0.2%",
   "每次编译多推进 0.5 秒","成果复用上限升到 7%","满额路由再分担 1 秒"
 ];
 const senior=i=>countAt(i)>=30&&specialized(i);
-const thoughtPermille=manual=>(manual?16:10)+(senior(5)?2:0);
+const thoughtPermille=(manual,trained=senior(5))=>(manual?16:10)+(trained?2:0);
 function reasoningStep(steps=1){
   if(!specialized(5)||ready()||g.reasonSteps>=50)return;
   const prev=Math.floor(g.reasonSteps/10);
@@ -134,15 +135,19 @@ function rolePreview(p){
   const i=p.tool,n=bands(i);
   switch(p.key){
     case "orders":return "满供派单 +"+fmt(commission(countAt(0)))+" 元/秒，另计基础订单";
-    case "extract":return "每轮预编译最多再做 5 秒";
+    case "extract":return !g.world?"每轮预编译上限增加 5 秒":g.world===worlds.length?"AI 补全多得 15 Token":
+      "每溢出 1.2 万 Token，下站多做 1% · 上限增加 5%";
     case "trace":return "交付可追回 "+fmt(120n*crewStats(g.free+g.tokens+production()).pay)+" 元";
     case "tests":{
       const r=countAt(g.tier);
       return r>=40?"主力已满级，折扣适用于其他助手":r<4?"主力升至 4 级后享受折扣":"主力下一级省 "+fmt(upgradeCost(g.tier)*40n/100n)+" 元";
     }
     case "inventory":return "立即增产 "+inventoryBoost(rawProduction())+" Token/秒";
-    case "reason":return "本关最多推进 8% · 托管最多 5%";
-    case "split":return "托管每次连编推进 "+fmt((compileSeconds()+2)*2)+" 秒";
+    case "reason":{
+      const trained=countAt(i)>=30;
+      return "5 次全手动推进 "+thoughtPermille(true,trained)/2+"% · 全托管 "+thoughtPermille(false,trained)/2+"%";
+    }
+    case "split":return "托管连编推进 "+fmt(compileSeconds(true,true)*2)+" 秒 · 结对每次 "+fmt(compileSeconds(false,true))+" 秒";
     case "index":return ready()?"交付后复用成果":"立即检索 "+fmt(Math.min(retrieveWork(),target(g.tier)-g.done))+" 格";
     case "route":return "可委派给前八款助手 · 托管加成 +20 个百分点";
     case "review":return "提前验收 "+fmt(target(9)/100*6)+" 格";
@@ -245,7 +250,10 @@ function renderAbilities(){
     const p=perks[k],i=p.tool,owned=g[p.key],btn=card.querySelector("button");
     const future=!owned&&stage()<p.tier;
     setFlag(card,"hidden",p.slots?!owned&&p!==next:i>g.tier||p.rank===2&&future&&!g[firstRoles[i].key]);
-    if(card.hidden)return;
+    if(card.hidden){
+      if(card.style.order)card.style.order="";
+      return;
+    }
     const reason=prerequisite(p);
     // Sort on entry, never move a button under a player's finger.
     if(arrange||!card.style.order){
