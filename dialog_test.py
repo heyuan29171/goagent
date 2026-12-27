@@ -69,6 +69,17 @@ def check(browser,url,tap):
                 assert p.locator('#listing').evaluate('e=>e.scrollLeft===0')
                 p.tap('#later')
                 p.select_option('#jump', index=5)
+                # Measure a glyph inside the target line. At the initial character
+                # WebKit can also report a second box for the preceding newline.
+                offset=p.locator('#listing').evaluate("""el=>{
+                  const node=el.firstChild, start=node.data.indexOf('601  ');
+                  if(start<0)return -1;
+                  const range=document.createRange();
+                  range.setStart(node,start+1);range.setEnd(node,start+2);
+                  const text=range.getBoundingClientRect(),box=el.getBoundingClientRect();
+                  return Math.min(text.top-box.top,box.bottom-text.bottom);
+                }""")
+                assert offset>=0,(width,height,'selected line clipped',offset)
                 p.tap('#runCode')
                 assert p.inner_text('#consoleOut')
                 assert p.locator('#consoleOut').evaluate("el=>el.getBoundingClientRect().height>=48")

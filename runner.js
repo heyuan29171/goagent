@@ -130,7 +130,12 @@ function bindViewer(){
       $("consoleOut").scrollLeft=0;
       page=Math.floor(index/size);
       renderPage();
-      $("listing").scrollTop=index%size*parseFloat(getComputedStyle($("listing")).lineHeight);
+      // WebKit may round each rendered line while CSS reports a fractional
+      // line-height. Use the actual height of this preformatted page.
+      const listing=$("listing"),style=getComputedStyle(listing);
+      const content=listing.scrollHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+      const rows=Math.min(size,count-page*size);
+      listing.scrollTop=Math.round(index%size*content/rows);
     };
     renderPage();
     $("fileNote").textContent=(g.restored?"\u524d "+g.restored+" \u884c\u7531\u65e7\u5b58\u6863\u8fd8\u539f\u3002":"")+"\u672c\u6b21\u5feb\u7167 \u00b7 \u6e38\u620f\u5185\u6a21\u62df\u8fd0\u884c";
