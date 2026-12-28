@@ -8,8 +8,9 @@ const dom={body:el,getElementById:id=>nodes[id]??={...el},createElement:()=>({})
 const nodes={};
 let now=0;
 const noop=()=>{};
-const load=new Function('document','performance','matchMedia','setInterval','setTimeout','clearTimeout','localStorage',code+`
-draw=()=>{recent.length=0};
+// Stub drawing before resumeGame as well, so a populated save needs no browser DOM.
+const load=new Function('document','performance','matchMedia','setInterval','setTimeout','clearTimeout','localStorage',
+  '"use strict";\ndraw=()=>{recent.length=0};\n'+code+`
 let usage,compiling=false;
 const compile=compileBatch,earn=earnTokens;
 // Suppress the reserve for a paid-but-inactive role in isolated probes.
@@ -35,9 +36,17 @@ return {incidentQuote,resolveIncident,incidentCase,netFiveSeconds,pack,tokenRese
   loadState:(s,key)=>{paidRole=key;return g={...s}},manualAction,crewStats,production,ready,rankReady,fee,packSize,
   affordable,buyAbility,canBuySource,buySource,upgrade,upgradeCost,participating,
   minRank,canTune,tune,finished,stage,quote,tick,settleAway,trainModel,samples,studyTime,
+  dps,validModel,canEarlyRebirth,rebirthState,earlyRun,workRate,state:()=>g,
   reset(stats){paidRole=undefined;usage=stats;g={...initial,reduced:true};lastManual=-Infinity;next=1000;recent.length=0;return g}}
 `);
 const sim=load(dom,{now:()=>now},()=>({matches:true}),noop,noop,noop,{getItem:()=>null,setItem:noop});
+// Exercise the game's save parser in a separate instance, with no elapsed away time.
+function restore(snapshot){
+  const elements={};
+  const document={...dom,getElementById:id=>elements[id]??={...el}};
+  const json=JSON.stringify({...snapshot,cash:String(snapshot.cash),savedAt:0});
+  return load(document,{now:()=>0},()=>({matches:true}),noop,noop,noop,{getItem:()=>json,setItem:noop}).state();
+}
 function play(mode,omit='',record=false){
   now=0;
   const usage={roles:[],keys:0,cache:0,recycles:0,recovered:0,compressed:0,lost:0,builds:[]};
@@ -71,15 +80,19 @@ function play(mode,omit='',record=false){
   function earn(n){
     while(g.cash<n){step(500);press('code')}
   }
-  for(const [id,cost] of [['plugin',10],['plugin',30],['ai',90],['agent',240],['pack',10]]){
-    earn(cost);press(id);
-  }
-  while(g.cash<60n)step(1000);
   function source(s){
     if(!sim.buySource(s))throw Error(s.id);
     mark(s.id);event(s.id);
   }
-  if(omit!=='factory')source(sim.sources[0]);
+  if(mode.startState)Object.assign(g,mode.startState);
+  mode.onStart?.(g);
+  if(!g.agent){
+    for(const [id,cost] of [['plugin',10],['plugin',30],['ai',90],['agent',240],['pack',10]]){
+      earn(cost);press(id);
+    }
+    while(g.cash<60n)step(1000);
+    if(omit!=='factory')source(sim.sources[0]);
+  }
   const townEnd=()=>!g.world&&g.tier<9;
   let stageStart=now,visits=0,firstRank=null,lastRank=null,lastPurchase=now;
   let boughtAt=now;
@@ -156,6 +169,7 @@ function play(mode,omit='',record=false){
       if(prep)metrics.prepared=(metrics.prepared||0)+1;
       stages.push({stage:prior,duration:(now-stageStart)/1000,firstRank,lastRank,rank:g['rank'+g.tier],visits,tail:(now-lastPurchase)/1000});
       press('acquire');
+      mode.onAcquire?.(g);
       assert(sim.finished()||sim.stage()===prior+1);
       assert.equal(g.prep,0);
       if(prep)assert(g.done>=prep);
@@ -177,7 +191,7 @@ const profiles=[
   {name:'awayFromKeyboard',town:60,space:300,taps:0,tech:10}
 ];
 if(require.main!==module){
-  module.exports={profiles,sim,play,nodes,seconds:()=>now/1000};
+  module.exports={profiles,sim,play,nodes,restore,seconds:()=>now/1000,tickAt(ms){now=ms;sim.tick()}};
 }else if(process.argv.includes('--plans')){
   for(const mode of profiles){
     for(const first of [undefined,'relay','incremental','mesh']){

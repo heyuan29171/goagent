@@ -111,15 +111,16 @@ function renderSources(){
     // Both bonuses round on the whole line. Quote the change in total production.
     const showGain=boosted&&!s.event;
     const gain=showGain&&lv<4?afterSourceUpgrade(s,base)-total:0;
-    const key=[lv,rate,open,preview,gate,showGain,gain,g.cash>=sourcePrice(s)].join("/");
+    const key=[lv,rate,workRate(),open,preview,gate,showGain,gain,g.cash>=sourcePrice(s)].join("/");
     if(row._key===key){if(!open)preview=true;return;}
     row._key=key;
     row.hidden=!open&&preview;
     if(!open)preview=true;
     row.querySelector("h3").textContent=s.name+(lv?" \u00b7 Lv."+lv:"");
+    const shown=level=>fmt(supplyAt(s,level)*(s.event?1:workRate()));
     row.querySelector("b").textContent=showGain?
-      "基础 "+fmt(supplyAt(s,lv))+(lv<4?" · "+(lv?"升级":"解锁")+"后 +"+fmt(gain):"")+" Token/秒":
-      (s.event?s.event+" +":"")+fmt(supplyAt(s,lv))+(lv<4?" → "+fmt(supplyAt(s,lv+1)):"")+(s.event?" Token":" Token/秒");
+      "基础 "+shown(lv)+(lv<4?" · "+(lv?"升级":"解锁")+"后 +"+fmt(perSecond(gain)):"")+" Token/秒":
+      (s.event?s.event+" +":"")+shown(lv)+(lv<4?" → "+shown(lv+1):"")+(s.event?" Token":" Token/秒");
     row.querySelector("p").textContent=!open?"\u9700\u8981 "+(s.at<=9?toolNames[s.at]:worlds[s.at-10][0]):
       sourceNotes[s.id]+(gate?" 下一级需 "+gate:"");
     button.disabled=!canBuySource(s);

@@ -173,7 +173,7 @@ function renderIncident(){
   const timer=incidentPeriod-g.incidentCharge%incidentPeriod;
   const stalled=!(g.free||g.tokens||production());
   const status=complete?"本站已验收":available===3?"已存满 3/3":
-    available+"/3 · "+(stalled?"等 Token 开工":timer+" 工作秒后补充");
+    available+"/3 · "+(stalled?"等 Token 开工":workRate()>1?elapsedSeconds(timer)+" 秒后补充":timer+" 工作秒后补充");
   setText($("caseStock"),status);
   setText($("caseQuestion"),available?show.question:complete?"项目已通过检查":"已排查 · "+show.labels[show.correct]);
   const remaining=target(9)-g.done;
@@ -189,7 +189,7 @@ function renderIncident(){
     setText(btn.lastElementChild,show.values[i]);
   }
   setText($("caseHint"),available?"或再发 "+(incidentPrompts-g.incidentTaps)+" 次「继续」，代查 +"+incidentPercent(Math.min(q.delegated+nextThought,remaining)):
-    complete?finished()?"全部项目已交付。":rankReady()?"可以交付本项目。":"升到 Lv."+minRank(9)+" 后发布小镇。":"每工作 90 秒补 1 次，最多存 3 次。");
+    complete?finished()?"全部项目已交付。":rankReady()?"可以交付本项目。":"升到 Lv."+minRank(9)+" 后发布小镇。" :"每工作 "+elapsedSeconds(incidentPeriod)+" 秒补 1 次，最多存 3 次。");
   const hint=complete?"排障结束，不再消耗次数。":q.reasoning?
     "含长链推理，本站还剩 "+(5-Math.floor(g.reasonSteps/10))+" 次。":
     available?"选出问题环节。不排查也能照常挂机。":stalled?"先补充 Token，再积攒排障机会。":"等待期间，项目照常推进。";

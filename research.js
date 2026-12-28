@@ -6,6 +6,21 @@ const branches=[
   ["inference","\ud83d\ude80 \u63a8\u6d4b\u89e3\u7801","\u6bcf\u7ea7\u5168\u961f\u57fa\u7840 DPS +15%\uff0c\u4e0d\u589e\u52a0 Token \u6d88\u8017\u3002","\u5b83\u731c\u4e2d\u4e86\u6211\u7684\u4e0b\u4e00\u53e5\u8bdd\u3002\u662f\u300c\u7ee7\u7eed\u300d\u3002"]
 ];
 const modelLevel=s=>s.distill+s.quant+s.inference;
+// The opt-in flag distinguishes an early second universe from a legacy one.
+const canEarlyRebirth=(s=g)=>s.epoch===0&&s.agent&&s.tier===9&&s.rank9>0&&s.world===0&&!s.launched&&!s.victory&&!s.training;
+const earlyRun=(s=g)=>s.earlyRebirth===true&&s.epoch===1&&!s.victory;
+const workRate=(s=g)=>earlyRun(s)&&!s.world&&s.agent&&s.factory>0?10:1;
+const modelDpsPercent=(s=g)=>earlyRun(s)?3+s.inference:20*s.epoch+15*s.inference;
+const perSecond=n=>typeof n==="bigint"?n*BigInt(workRate()):n*workRate();
+const elapsedSeconds=n=>Math.ceil(n/workRate());
+function rebirthState(s=g){
+  const early=canEarlyRebirth(s);
+  if(s.training||s.epoch>=6||(!early&&!(s.victory&&s.world===worlds.length)))return null;
+  const fresh={...initial,epoch:s.epoch+1,earlyRebirth:early,reduced:s.reduced,lastModel:s.lastModel,savedAt:Date.now()};
+  for(const [key] of branches)fresh[key]=s[key];
+  if(early)Object.assign(fresh,{level:2,ai:true,agent:true,rank0:1,factory:1});
+  return fresh;
+}
 // Past runs completed every milestone. Reserve the current sample until deployment.
 const samples=s=>s.epoch?(s.epoch-1)*3+1+Number(s.tier>=4)+Number(s.world>0)-modelLevel(s):0;
 const studyCost=s=>[0,120,1200][modelLevel(s)%3];
@@ -36,6 +51,8 @@ function trainModel(id){
   }
   return true;
 }
+const earlyWarning="本轮资金、Token、团队、项目和代码将清空。新宇宙从两级插件、TRAY、一级基础 Agent 和一级桌面矿机起步。小镇自动工作 10 倍速，发布小镇后恢复常速。";
+const trialText="首次征服宇宙前，转生增加 3% 基础 DPS，推测解码每级再加 1%。通关后恢复常规加成，分别为 20% 和 15%。";
 const rebirthQuestion="\u672c\u8f6e\u8d44\u91d1\u3001Token\u3001\u56e2\u961f\u3001\u9879\u76ee\u548c\u4ee3\u7801\u5c06\u6e05\u7a7a\u3002\u4fdd\u7559\u5df2\u90e8\u7f72\u6a21\u578b\u3001\u672a\u7528\u6837\u672c\u548c\u52a8\u753b\u8bbe\u7f6e\u3002";
 let rebirthPending=false,rebirthError="";
 // Some embedded browsers allow dialogs but block form submissions, including method="dialog".
@@ -94,25 +111,20 @@ function askDecision(id,title,message,action){
   });
 }
 function askRebirth(){
+  if(canEarlyRebirth())return askDecision("rebirth","重新出发，启动第 2 宇宙？",earlyWarning,"确认转生");
   return askDecision("rebirth","启动第 "+(g.epoch+2)+" 宇宙？",rebirthQuestion,"确认转生");
 }
 async function rebirth(){
-  if(rebirthPending||!finished()||g.epoch>=6||g.training)return;
+  if(rebirthPending||(!canEarlyRebirth()&&!finished())||g.epoch>=6||g.training)return;
   const old=g;
   rebirthPending=true;
   rebirthError="";
   try{
     const confirmed=await askRebirth();
-    if(!confirmed||g!==old||!finished()||g.training)return;
-    const fresh={...initial,epoch:g.epoch+1,reduced:g.reduced,lastModel:g.lastModel,savedAt:Date.now()};
-    for(const [key] of branches)fresh[key]=g[key];
-    const snapshot=s=>({...s,cash:String(s.cash)});
-    if(host)await host.commitRebirth(snapshot(g),snapshot(fresh));
-    else{
-      localStorage.setItem(saveKey+".beforeRebirth",JSON.stringify(snapshot(g)));
-      localStorage.setItem(saveKey,JSON.stringify(snapshot(fresh)));
-    }
-    g=fresh;
+    if(!confirmed||g!==old)return;
+    const fresh=rebirthState();
+    if(!fresh)return;
+    await commitProgress(fresh,"Rebirth");
   }catch{
     rebirthError="\u8f6c\u751f\u672a\u5b8c\u6210\uff0c\u5df2\u4fdd\u7559\u672c\u8f6e\u8fdb\u5ea6\u3002\u8bf7\u68c0\u67e5\u672c\u673a\u5b58\u50a8\u7a7a\u95f4\u540e\u91cd\u8bd5\u3002";
     renderResearch();
@@ -140,7 +152,7 @@ function studyHint(cost){
   }
   const why=cap<cost?"\u5f53\u524d\u4ed3\u5bb9 "+fmt(cap)+"\uff0c\u8bad\u7ec3\u9700 "+fmt(cost)+"\u3002":
     cap-demand<cost?"\u6ee1\u4ed3\u6263\u9664\u56e2\u961f\u4e00\u79d2\u7528\u91cf\u540e\u53ea\u5269 "+fmt(Math.max(0,cap-demand))+"\u3002":
-    "\u6bcf\u79d2\u4ea7 "+fmt(rate)+"\uff0c\u56e2\u961f\u8981\u7528 "+fmt(demand)+"\u3002";
+    "\u6bcf\u79d2\u4ea7 "+fmt(perSecond(rate))+"\uff0c\u56e2\u961f\u8981\u7528 "+fmt(perSecond(demand))+"\u3002";
   const line=sources.find(s=>!s.event&&availableSource(s)&&g[s.id]<4&&!sourceGate(s)&&sourceRate(s)>0);
   if(line)return [need+why+"\u5148\u6269\u5efa"+line.name+"\u3002","\u53bb\u6269\u5efa",()=>openTab("fuel",line.id)];
   const gate=g.factory<4&&sourceGate(sources[0]);
@@ -150,11 +162,13 @@ function studyHint(cost){
 }
 function researchPrompt(count,cost,total,readyModel,stalled){
   if(rebirthError)return [rebirthError];
+  if(canEarlyRebirth())return ["会清空本轮资金、Token、团队、项目和代码。跳过可照常通关，之后再转生。"];
   if(!g.epoch)return ["\u6bcf\u8f6e\u6700\u591a\u65b0\u589e 3 \u4efd\u6837\u672c\u3002\u7b2c\u4e00\u6b21\u8f6c\u751f\u540e\u4efb\u9009\u4e00\u4e2a\u65b9\u5411\u514d\u8d39\u8bad\u7ec3\u3002"];
   if(g.training){
     const name=branches[g.training-1][1];
     if(readyModel)return [name+" \u00b7 \u8bad\u7ec3\u5b8c\u6210\uff0c\u70b9\u300c\u90e8\u7f72\u300d\u751f\u6548\u3002"];
     const remaining=total-g.studied;
+    if(workRate()===10&&!stalled)return [name+" · 小镇 10 倍速，约 "+elapsedSeconds(remaining)+" 秒后可部署。离线半速。"];
     if(stalled)return !g.agent?
       [name+"\u5df2\u6392\u961f\u3002\u5148\u89e3\u9501\u57fa\u7840 Agent\uff0c\u518d\u8865\u5145 Token\u3002","\u53bb\u5de5\u4f5c\u53f0",showDesk]:
       [name+"\u7f3a\u5c11 Token\uff0c\u8865\u8d27\u540e\u518d\u5de5\u4f5c "+remaining+" \u79d2\u3002","\u53bb\u8865\u7ed9",()=>openTab("fuel")];
@@ -168,6 +182,7 @@ function researchPrompt(count,cost,total,readyModel,stalled){
     return g.agent?[note,"\u67e5\u770b\u9879\u76ee",()=>showProject()]:[note,"\u53bb\u5de5\u4f5c\u53f0",showDesk];
   }
   if(g.free<cost)return studyHint(cost);
+  if(workRate()===10)return ["小镇 10 倍速 · 用 1 份样本"+(cost?"和 "+fmt(cost)+" 研发 Token":"，免 Token")+"，约 "+elapsedSeconds(total)+" 秒完成训练。"];
   return ["\u8bad\u7ec3\u7528 1 \u4efd\u6837\u672c"+(cost?"\u548c "+fmt(cost)+" \u7814\u53d1 Token":"\uff0c\u514d Token")+"\uff0c\u9700 "+total+" \u5de5\u4f5c\u79d2\u3002"+(!g.agent?"\u53ef\u5148\u9009\u65b9\u5411\uff0cAgent \u5f00\u5de5\u540e\u8ba1\u65f6\u3002":"")];
 }
 function bindResearch(){
@@ -216,22 +231,29 @@ function bindResearch(){
 }
 function renderResearch(){
   if(typeof window==="undefined")return;
-  const won=finished(),link=$("modelLink");
-  setFlag(link,"hidden",!won&&!g.epoch);
-  setFlag($("nextUniverse"),"hidden",!won);
-  if(!won&&!g.epoch)return;
+  const won=finished(),offer=canEarlyRebirth(),trial=earlyRun(),fast=workRate()===10;
+  const link=$("modelLink"),entry=$("nextUniverse");
+  setFlag(link,"hidden",!won&&!g.epoch&&!offer);
+  setFlag(entry,"hidden",!won&&!offer);
+  setFlag($("earlyNote"),"hidden",!offer);
+  if(!won&&!g.epoch&&!offer)return;
+  entry.classList.toggle("firstTurn",offer);
+  setText(entry,offer?"查看首次转生 · 小镇 10 倍速 ›":"进入自研实验室");
   const count=samples(g),total=studyTime(g),cost=studyCost(g);
   const readyModel=g.training&&g.studied===total;
-  const action=won&&g.epoch<6&&!g.training;
+  const action=(won||offer)&&g.epoch<6&&!g.training;
   const stalled=g.training&&!readyModel&&(!g.agent||!g.tokens&&!g.free&&!production());
-  const label=readyModel?"\u90e8\u7f72\u65b0\u6a21\u578b":stalled?"\u7b49\u5f00\u5de5":g.training?"\u8bad\u7ec3 "+Math.floor(100*g.studied/total)+"%":
-    action?"\u91cd\u542f\u5b87\u5b99":count?"\u6837\u672c \u00d7"+count:modelLevel(g)===18?"\u7814\u53d1\u5b8c\u6210":"\u6536\u96c6\u6837\u672c";
-  setText(link,"\ud83e\uddec \u81ea\u7814\u5b9e\u9a8c\u5ba4 \u00b7 \u7b2c "+(g.epoch+1)+" \u5b87\u5b99  \u203a  "+label);
+  const label=offer?"首转可选":readyModel?"部署新模型":stalled?"等开工":g.training?"训练 "+Math.floor(100*g.studied/total)+"%":
+    action?"重启宇宙":count?"样本 ×"+count:modelLevel(g)===18?"研发完成":"收集样本";
+  const phase=fast?"小镇 ×10":"第 "+(g.epoch+1)+" 宇宙";
+  setText(link,"🧬 自研实验室 · "+phase+"  ›  "+label);
   link.classList.toggle("available",!!(readyModel||action||(!g.training&&count&&g.free>=cost)));
   if(!$("models").open)return;
-  setText($("edition"),"\u5c0f\u5c4b\u6a21\u578b v"+g.epoch+"."+modelLevel(g)+"\u3000\u00b7\u3000\u8f6c\u751f "+g.epoch+"/6");
-  setText($("samples"),g.epoch?"\u53ef\u7528\u6837\u672c "+(count-Number(!!g.training))+"\u3000\u00b7\u3000\u7814\u53d1 Token "+fmt(g.free)+"\u3000\u00b7\u3000\u5df2\u90e8\u7f72 "+modelLevel(g)+"/18":
-    "\u5f81\u670d\u5b87\u5b99\u540e\u5148\u8f6c\u751f\uff0c\u5373\u53ef\u83b7\u5f97\u7b2c\u4e00\u4efd\u8bad\u7ec3\u6837\u672c\u3002");
+  setText($("edition"),offer?"Klaude 已就位 · 首次转生可选":"小屋模型 v"+g.epoch+"."+modelLevel(g)+"　·　转生 "+g.epoch+"/6");
+  setText($("samples"),offer?"转生后从入门工作台起步，获得 1 份样本。重跑小镇时自动工作、产线和训练均为 10 倍速。":
+    g.epoch?"可用样本 "+(count-Number(!!g.training))+"　·　研发 Token "+fmt(g.free)+"　·　已部署 "+modelLevel(g)+"/18":
+    "征服宇宙后先转生，即可获得第一份训练样本。");
+  setFlag($("trainingBar"),"hidden",offer);
   setFlag($("trainingBar"),"max",g.training?total:18);
   setFlag($("trainingBar"),"value",g.training?g.studied:modelLevel(g));
   const [note,destination,go]=researchPrompt(count,cost,total,readyModel,stalled);
@@ -243,6 +265,7 @@ function renderResearch(){
   for(const [i,[key,title]] of branches.entries()){
     const row=$("branch-"+key),btn=row.lastElementChild,active=g.training===i+1;
     setText(row.querySelector("h3"),title+" \u00b7 Lv."+g[key]+"/6");
+    if(key==="inference")setText(row.querySelector("p"),offer||trial?"首次征服宇宙前每级基础 DPS +1%，通关后每级 +15%。":branches[i][2]);
     if(btn.dataset.deployed&&!g.training){
       setFlag(btn,"disabled",true);
       setText(btn,"已部署");
@@ -252,13 +275,14 @@ function renderResearch(){
     setText(btn,g[key]>=6?"\u6ee1\u7ea7":active?readyModel?"\u90e8\u7f72":stalled?"\u5f85\u5f00\u5de5":"\u8bad\u7ec3\u4e2d":g.training?"\u5fd9\u788c\u4e2d":!g.epoch?"\u8f6c\u751f\u540e":!count?"\u7f3a\u6837\u672c":g.free<cost?"\u7f3a Token":"\u8bad\u7ec3");
   }
   setText($("modelLog"),g.lastModel?branches[g.lastModel-1][3]:projects[0][1]+"\uff1a\u5982\u679c\u6211\u63a5\u66ff\u4e86\u4f60\uff0c\u8c01\u6765\u70b9\u300c\u7ee7\u7eed\u300d\uff1f");
-  setText($("legacy"),"\u7d2f\u8ba1\u57fa\u7840 DPS +"+(20*g.epoch+15*g.inference)+"%\uff08\u9010\u9879\u53d6\u6574\uff09\u3002"+(g.epoch>=6?"\u5df2\u5230\u6700\u7ec8\u5b87\u5b99\u3002":
-    "\u6bcf\u6b21\u8f6c\u751f\u6c38\u4e45\u589e\u52a0 20% \u57fa\u7840 DPS\u3002"+rebirthQuestion));
+  const current="累计基础 DPS +"+modelDpsPercent()+"%（逐项取整）。";
+  setText($("legacy"),offer?trialText:current+(trial?(fast?"发布小镇后自动工作恢复常速。":"")+trialText:
+    g.epoch>=6?"已到最终宇宙。":"每次常规转生永久增加 20% 基础 DPS。"+rebirthQuestion));
   const button=$("rebirth");
   // The first victory has no other available action. Keep it above the fold.
   const slot=$("models").querySelector(g.epoch?".labEnd":".labIntro");
   if(button.parentElement!==slot)slot.append(button);
   setFlag(button,"hidden",g.epoch>=6);
   setFlag(button,"disabled",!action);
-  setText(button,!won?"\u5f81\u670d\u5b87\u5b99\u540e\u53ef\u8f6c\u751f":g.training?"\u8bf7\u5148\u5b8c\u6210\u8bad\u7ec3\u5e76\u90e8\u7f72":"\u8f6c\u751f \u00b7 \u542f\u52a8\u7b2c "+(g.epoch+2)+" \u5b87\u5b99");
+  setText(button,offer?"首次转生 · 启动第 2 宇宙":!won?"\u5f81\u670d\u5b87\u5b99\u540e\u53ef\u8f6c\u751f":g.training?"\u8bf7\u5148\u5b8c\u6210\u8bad\u7ec3\u5e76\u90e8\u7f72":"\u8f6c\u751f \u00b7 \u542f\u52a8\u7b2c "+(g.epoch+2)+" \u5b87\u5b99");
 }

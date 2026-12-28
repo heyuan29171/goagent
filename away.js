@@ -3,7 +3,8 @@
 let away=false;
 function settleAway(ms){
   if(!g.agent||ms<=0)return 0;
-  const elapsed=ms+g.awayPart;
+  // awayPart stores scaled milliseconds, including any carried fraction at launch.
+  const elapsed=ms*workRate()+g.awayPart;
   let left=Math.floor(elapsed/2000);
   g.awayPart=elapsed%2000;
   const full=crewStats(),prod=production(),before=g.worked;
@@ -96,7 +97,7 @@ function resumeGame(){
 function pauseGame(){
   if(away)return;
   tick();
-  save();
+  save(true);
   away=true;
 }
 function bindAway(){

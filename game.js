@@ -4,17 +4,20 @@ const saveKey = "goagent.v1";
 const host=typeof gameHost==="undefined"?null:gameHost;
 const initial = {...modelDefaults,incidentCharge:incidentPeriod,incidentNo:0,incidentTaps:0,prep:0,relay:0,incremental:0,mesh:0,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
   continues:0,version:12,cloud:true,cycle:0,tickets:0,clients:0,treeRuns:0,legacyPlans:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
-  tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
+  tier:0,done:0,charge:0,idle:false,launched:false,earlyRebirth:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
 for(let i=0;i<=9;i++)initial["rank"+i]=0;
 for(const s of sources)initial[s.id]=0;
 for(const p of perks)initial[p.key]=false;
 const costs = [10,30,90];
 let g = {...initial};
-try {
-  const saved=host?host.saved:JSON.parse(localStorage.getItem(saveKey));
+function decodeProgress(saved){
+  if(!saved||typeof saved!=="object"||Array.isArray(saved)||
+     !("cash" in saved||"clicks" in saved||"agent" in saved||"worked" in saved)||
+     saved.version!==undefined&&(!Number.isInteger(saved.version)||saved.version<1||saved.version>initial.version)||
+     saved.cash!==undefined&&!(typeof saved.cash==="string"&&/^\d{1,80}$/.test(saved.cash)||Number.isSafeInteger(saved.cash)))return null;
   const data = {...initial,...saved};
-  if(!validModel(data))Object.assign(data,modelDefaults);
+  if(!validModel(data))return null;
   if(saved && saved.restored===undefined)data.restored=2+data.clicks+data.bonus+data.worked;
   if(saved && saved.world===undefined){
     data.done*=data.tier+1;
@@ -86,6 +89,7 @@ try {
     if(data.prep&&data.world<worlds.length)data.prep=migrate(data.prep,data.world+1);
   }
   data.version=12;
+  data.earlyRebirth=earlyRun(data);
   // Older saves get the same first case as a newly unlocked Klaude.
   if(!Number.isSafeInteger(data.incidentCharge)||data.incidentCharge<0||data.incidentCharge>incidentCap)data.incidentCharge=incidentPeriod;
   if(!Number.isSafeInteger(data.incidentNo)||data.incidentNo<0||data.incidentNo>=Number.MAX_SAFE_INTEGER)data.incidentNo=0;
@@ -99,21 +103,11 @@ try {
   if(data.cash>=0n && Object.keys(initial).filter(k=>k!=="cash").every(k=>typeof data[k] === typeof initial[k] &&
     (typeof data[k] === "boolean" || (Number.isSafeInteger(data[k]) && data[k]>=0))) &&
     data.level<=3 && data.progress<3 && data.tier<=9 &&
+    Array.from({length:10},(_,n)=>data["rank"+n]).every(rank=>rank<=40) &&
     data.world<=worlds.length && sources.every(s=>data[s.id]<=4) && data.tech<=10 &&
     data.done<=target(data.tier,data.world) && data.charge<=50 && data.reasonSteps<=50 && data.tickets<=18 && data.cycle<180 && data.clients<=6 && data.warps<=9 && data.treeRuns<=2 && data.legacyPlans<=42 && data.contextTokens<=108000 && data.contextUsed<=9 &&
-    (!data.tier||data.agent) && (!data.idle||data.tier>=3)) g=data;
-} catch {}
-if(host&&host.saved!==undefined&&!g.savedAt)throw new Error("Invalid save");
-function save(){
-  g.savedAt=Date.now();
-  if(host){
-    host.save({...g,cash:String(g.cash)});
-    return;
-  }
-  try {
-    localStorage.setItem(saveKey,JSON.stringify({...g,cash:String(g.cash)}));
-    setText($("saved"),"\u2713 \u5df2\u81ea\u52a8\u4fdd\u5b58\u5230\u672c\u673a");
-  } catch { setText($("saved"),"\u6d4f\u89c8\u5668\u672a\u5141\u8bb8\u4fdd\u5b58\uff0c\u5173\u95ed\u540e\u8fdb\u5ea6\u4f1a\u4e22\u5931"); }
+    (!data.tier||data.agent) && (!data.idle||data.tier>=3)) return data;
+  return null;
 }
 let hideTimer;
 function notify(msg){
@@ -231,6 +225,7 @@ if(typeof IntersectionObserver!=="undefined"){
 }
 function draw(){
   const prompt=delegating();
+  setText($("speedLabel"),workRate()>1?"小镇 ×10":"项目速度");
   const label=prompt?"\u70b9\u51fb\u53d1\u9001\u201c\u7ee7\u7eed\u201d":"\u70b9\u51fb\u5199\u4ee3\u7801";
   setText($("actionLabel"),label);
   setText($("quickLabel"),prompt?label:"\u5199\u4ee3\u7801");
@@ -250,7 +245,7 @@ function draw(){
   setText($("effect"),fmt(rate)+(g.level<3?" \u2192 "+fmt(rate+scale()):"")+" \u5143/\u6b21");
   const baseRank=g.agent?countAt(0):1;
   setText($("agentHint"),!g.ai?"先解锁 TRAY，让 AI 从补全到接手任务。":g.agent&&!participating(0)?"待机中，不消耗 Token。":
-    "满供 "+fmt(dps(0,baseRank))+" DPS，每秒用 "+baseRank+" Token。");
+    "满供 "+fmt(perSecond(dps(0,baseRank)))+" DPS，每秒用 "+perSecond(baseRank)+" Token。");
   card("plugin","\u5347\u7ea7",g.level===3);
   card("ai","\u89e3\u9501",g.ai);
   card("agent","\u89e3\u9501",g.agent);
@@ -295,10 +290,11 @@ function tick(){
     settleAway(skipped*2000);
     next+=skipped*1000;
   }
-  const full=crewStats();
+  const full=crewStats(),rate=workRate();
   let income=0n;
   while(next<=now){
-    income+=workTick(next,full);
+    // Keep the real five-second wage window and only redraw once per batch.
+    for(let i=0;i<rate;i++)income+=workTick(next,full);
     next+=1000;
     if(!g.tokens&&!production()&&!g.free){next=now+1000;break;}
   }
@@ -359,10 +355,14 @@ $("motion").onchange=e=>{g.reduced=e.target.checked;draw()};
 $("close").onclick=()=>$("modal").close();
 $("restart").onclick=async()=>{
   const warning=g.epoch?"清空全部进度，包括转生和自研等级？":"清空当前进度，从第一行代码重新开始？";
-  if(await askDecision("reset","重新开始？",warning,"确定重开"))restartGame();
+  if(!await askDecision("reset","重新开始？",warning,"确定重开"))return;
+  try{await commitProgress({...initial,reduced:g.reduced,savedAt:Date.now()},"Reset")}
+  catch{await askDecision("storage","重开失败","未能保存新进度，请保留当前存档并检查设备存储。");return}
+  restartGame(true);
 };
 function restartGame(reborn=false){
   stopNavigation();
+  rebirthError="";
   if(reborn!==true)g={...initial,reduced:g.reduced};
   next=performance.now()+1000;
   lastManual=-Infinity;
@@ -402,7 +402,13 @@ if(typeof window!=="undefined"&&navigator.maxTouchPoints>0){
     document.addEventListener(type,blockPinch,{passive:false});
   }
 }
-bindAway();
-if(host)host.bind(pauseGame,()=>{if(away&&!document.hidden)resumeGame()});
-resumeGame();
-setInterval(tick,80);
+function startGame(device){
+  loadProgress(device);
+  bindSaves();
+  bindAway();
+  if(host)host.bind(pauseGame,()=>{if(away&&!document.hidden)resumeGame()},saveFeedback);
+  resumeGame();
+  setInterval(tick,80);
+}
+if(typeof prepareGameStorage==="function"&&typeof window!=="undefined")prepareGameStorage(startGame);
+else startGame();

@@ -14,7 +14,7 @@ const context = {
   setTimeout(){},clearTimeout(){},setInterval(){},
   localStorage:{getItem(){return null},setItem(){}}
 };
-const code=['research.js','engineering.js','lab.js','team.js','abilities.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','game.js']
+const code=['research.js','engineering.js','lab.js','team.js','abilities.js','tokens.js','away.js','programs.js','runner.js','guide.js','banter.js','saves.js','game.js']
   .map(file=>fs.readFileSync(__dirname+'/'+file,'utf8')).join('\n');
 const sim=new Function(...Object.keys(context),`${code}
   // Advance real transactions without rendering thousands of offscreen frames.

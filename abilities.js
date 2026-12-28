@@ -93,8 +93,15 @@ function roleText(p){
   const i=p.tool;
   if(p.rank===1){
     const note=mentorNotes[i];
-    if(p.key==="reason"&&g.tier===9)return "每发 10 次「继续」或手动排障成功一次，额外推进 "+fmt(thoughtPermille(true)/10)+"%。托管每工作 180 秒推进 "+fmt(thoughtPermille(false)/10)+"%。三种方式每关共用 5 次。";
-    return p.text+(note?" "+(countAt(i)>=30?"Lv.30":"升至 Lv.30")+" · "+note+"。":"");
+    if(p.key==="reason"&&g.tier===9)return "每发 10 次「继续」或手动排障成功一次，额外推进 "+fmt(thoughtPermille(true)/10)+"%。托管每工作 "+(180/workRate())+" 秒推进 "+fmt(thoughtPermille(false)/10)+"%。三种方式每关共用 5 次。";
+    const text=workRate()===1?p.text:({
+      1:"小镇每 6 秒预编译一次，上限由 12 升至 17 工作秒。补全多得 15 Token，交付补半仓。星际每溢出 1.2 万 Token，下站多做 1%，最多 5%。",
+      2:"进度每过 20%、40%、60%、80%，各追回 1%。交付补发 120 工作秒的收入，相当于当前 12 秒的自动收入。",
+      4:"常驻产量 +50%，最多多产 1000 Token/秒。预编译每满 3 工作秒再送 1 工作秒。星际跃迁从 0.5% 升到 1%，满级微调后托管可自动跃迁。",
+      5:"每发 10 次「继续」推进 1.6%。托管每工作 18 秒自动推理，推进 1%。每关共用 5 次。",
+      6:"托管每 5 秒连编两次，每次推进 3 工作秒并结算收入。结对可存两次，单次从 3 工作秒升至 5 工作秒。"
+    }[i]||p.text);
+    return text+(note?" "+(countAt(i)>=30?"Lv.30":"升至 Lv.30")+" · "+note+"。":"");
   }
   const n=Math.max(2,bands(i));
   return p.text.replace("{n}",n).replace("{canary}",n/2).replace("{retry}",2*n).replace("{share}",6*n)
@@ -119,11 +126,11 @@ function roleStatus(p){
     }
   }
   switch(i){
-    case 0:return "满供派单 +"+fmt(commission(countAt(0)))+" 元/秒 · 客户 "+g.clients+"/6";
-    case 1:return g.world?"下站压缩包 +"+Math.floor(g.contextTokens/12000)+"%":"预编译上限 "+localLimit()+" 秒";
+    case 0:return "满供派单 +"+fmt(perSecond(commission(countAt(0))))+" 元/秒 · 客户 "+g.clients+"/6";
+    case 1:return g.world?"下站压缩包 +"+Math.floor(g.contextTokens/12000)+"%":"预编译上限 "+localLimit()+(workRate()>1?" 工作秒":" 秒");
     case 2:return "交付可补发 "+fmt(120n*crewStats(g.free+g.tokens+production()).pay)+" 元";
     case 3:return "升级六折"+(g.world?" · 测试覆盖 "+testedPercent()+"%":"");
-    case 4:return "增产 "+inventoryBoost(rawProduction())+" Token/秒"+(g.tech===10?" · 跃迁 "+g.warps+"/"+warpLimit():"");
+    case 4:return "增产 "+perSecond(inventoryBoost(rawProduction()))+" Token/秒"+(g.tech===10?" · 跃迁 "+g.warps+"/"+warpLimit():"");
     case 5:return "推理 "+Math.floor(g.reasonSteps/10)+"/5 次"+(g.reasonSteps<50?" · 再发 "+(10-g.reasonSteps%10)+" 次继续":"");
     case 6:return (g.idle?"托管连编":"手动编译")+" · 已编译 "+g.compiles+" 次";
     case 7:return g.tech===10?"下站可复用成果":"下次微调 "+fmt(trainingPrice())+" Token";
@@ -135,15 +142,15 @@ const retrieveWork=()=>reuse(g.world?target(9,g.world-1):target(8,0),target(9));
 function rolePreview(p){
   const i=p.tool,n=bands(i);
   switch(p.key){
-    case "orders":return "满供派单 +"+fmt(commission(countAt(0)))+" 元/秒，另计基础订单";
-    case "extract":return !g.world?"每轮预编译上限增加 5 秒":g.world===worlds.length?"AI 补全多得 15 Token":
+    case "orders":return "满供派单 +"+fmt(perSecond(commission(countAt(0))))+" 元/秒，另计基础订单";
+    case "extract":return !g.world?"每轮预编译上限增加 5 "+(workRate()>1?"工作秒":"秒"):g.world===worlds.length?"AI 补全多得 15 Token":
       "每溢出 1.2 万 Token，下站多做 1% · 上限增加 5%";
     case "trace":return "交付可追回 "+fmt(120n*crewStats(g.free+g.tokens+production()).pay)+" 元";
     case "tests":{
       const r=countAt(g.tier);
       return r>=40?"主力已满级，折扣适用于其他助手":r<4?"主力升至 4 级后享受折扣":"主力下一级省 "+fmt(upgradeCost(g.tier)*40n/100n)+" 元";
     }
-    case "inventory":return "立即增产 "+inventoryBoost(rawProduction())+" Token/秒";
+    case "inventory":return "立即增产 "+perSecond(inventoryBoost(rawProduction()))+" Token/秒";
     case "reason":{
       const trained=countAt(i)>=30;
       return "5 次全手动推进 "+thoughtPermille(true,trained)/2+"% · 全托管 "+thoughtPermille(false,trained)/2+"%";
@@ -270,7 +277,7 @@ function renderAbilities(){
     if(owned)setText(note,p.slots?"已接通":roleStatus(p));
     else if(p.slots){
       const now=crewStats(),after=crewStats(Infinity,-1,0,p.slots);
-      setText(note,reason||"满供 +"+fmt(after.work-now.work)+" DPS · 每秒多用 "+(after.people-now.people)+" Token");
+      setText(note,reason||"满供 +"+fmt(perSecond(after.work-now.work))+" DPS · 每秒多用 "+perSecond(after.people-now.people)+" Token");
     }else{
       setText(note,reason||(g.cash<p.cost?"还差 "+fmt(p.cost-g.cash)+" 元":rolePreview(p)));
     }

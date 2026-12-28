@@ -111,8 +111,9 @@ function projectHint(shortage){
     if(i===9)return g.world?"点「继续」进入下一站。":"点「发布小镇」进入星际。";
     return g.cash<fee(i)?"再赚 "+fmt(BigInt(fee(i))-g.cash)+" 元解锁新 Agent。":"可以解锁新 Agent 了。";
   }
-  if(shortage>0)return "每秒还差 "+shortage+" Token。升级产线，或先手动买一包。";
+  if(shortage>0)return "每秒还差 "+perSecond(shortage)+" Token。升级产线，或先手动买一包。";
   if(!rankReady())return toolNames[i]+" 还差 "+(minRank(i)-countAt(i))+" 级。攒够 "+fmt(upgradeCost(i))+" 元就能再升一级。";
+  if(canEarlyRebirth())return "发布小镇前可选择首次转生，带入门工作台重跑小镇。";
   if(!g.world&&pendingIncidents())return "点选项目里的问题环节，或发「继续」让 Klaude 代查。";
   if(!g.world)return "升级 Agent 或在专精卡查看触发方式。";
   if(g.tech<10)return g.tech<trainingLimit()?"到 Token 来源页用产线结余微调，本站可升至 Lv."+trainingLimit()+"。":"本关微调已完成。下一关再开放两级，满级后开启跃迁和工单。";
@@ -143,7 +144,7 @@ function updateLab(){
     setText($("cloudDetail"),(g.cloud&&!ready()&&live.work?"按当前余额可租 "+fmt(quote.cost)+" 元，推进 "+fmt(quote.work)+" 格":"暂停时不扣费")+context);
   }
   renderTickets();
-  const shortage=full.people-production();
+  const shortage=full.people-production(),speed=projectedDps(full,production());
   setText($("chapter"),g.world?"\u661f\u9645 "+g.world+" / 12":"\u9879\u76ee "+i+" / 9");
   setText($("project"),finished()?"\u2605 \u4f60\u5f81\u670d\u4e86\u5b87\u5b99\uff01":title);
   setText($("brief"),finished()?"\u4ece\u4e00\u4e2a\u5c0f\u722c\u866b\uff0c\u5230\u6574\u4e2a\u5b87\u5b99\u90fd\u5728\u8fd0\u884c\u4f60\u7684\u4ee3\u7801\u3002":brief);
@@ -160,9 +161,9 @@ function updateLab(){
   const finishAt=reviewGoal(target(i));
   const nextJob=g.world&&g.tech===10&&g.tickets<18?target(9)/100*ticketThreshold(g.tickets+1):0;
   const untilJob=nextJob>g.done&&nextJob<finishAt;
-  const seconds=live.work?Math.ceil(((untilJob?nextJob:finishAt)-g.done)/live.work):0;
+  const seconds=speed?Math.ceil(((untilJob?nextJob:finishAt)-g.done)/speed):0;
   const eta=seconds<60?seconds+" \u79d2":seconds<3600?Math.ceil(seconds/60)+" \u5206":fmt(seconds/3600)+" \u5c0f\u65f6";
-  setText($("eta"),i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":live.work<full.work?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(full.work-live.work)+" DPS":!i?"":(untilJob?"距工单约 ":"按基础速度约 ")+eta);
+  setText($("eta"),i&&ready()?"\u2713 \u5df2\u5b8c\u6210":!live.work?"\u7b49\u5f85 Token":speed<perSecond(full.work)?"\u7f3a\u4f9b \u00b7 \u5c11 "+fmt(perSecond(full.work)-speed)+" DPS":!i?"":(untilJob?"距工单约 ":"按基础速度约 ")+eta);
   if(g.world&&!ready()){
     setText($("steps"),(100*g.done/target(9)).toFixed(2)+"% · "+(reviewPercent())+"% 验收");
   }
@@ -175,12 +176,12 @@ function updateLab(){
   setText($("explain"),g.idle?"\u6a21\u578b\u6258\u7ba1 \u00b7 \u81ea\u52a8\u6536\u5165 +"+routePercent()+"%":"\u6bcf\u6b21 AI \u8865\u5168\u63a8\u8fdb "+fmt(power(i)*2)+" \u683c\u3002");
   setFlag($("burst"),"hidden",i<6||(!g.world&&ready()));
   setFlag($("burst"),"disabled",ready()||g.charge<25||!live.work);
-  setText($("burst"),ready()?"本站已验收":g.charge<25?(auto===2?"托管连编":auto?"托管编译":"并行编译")+" · 充能 "+charge+" 秒":
-    !live.work?"编译等待 Token":"编译 1 次 · 用 25 秒充能 · 推进 "+(compileSeconds()+retryBonus(1))+" 秒");
+  setText($("burst"),ready()?"本站已验收":g.charge<25?(auto===2?"托管连编":auto?"托管编译":"并行编译")+" · 充能 "+charge+(workRate()>1?" 工作秒":" 秒"):
+    !live.work?"编译等待 Token":(workRate()>1?"编译 1 次 · 推进 "+(compileSeconds()+retryBonus(1))+" 工作秒":"编译 1 次 · 用 25 秒充能 · 推进 "+(compileSeconds()+retryBonus(1))+" 秒"));
   setText($("offer"),end?(finished()?"\u901a\u5173":g.world===worlds.length?"\u5b87\u5b99\u7ec8\u7ae0":"\u4e0b\u4e00\u7ad9 \u00b7 "+worlds[g.world][0]):
     "\u89e3\u9501 "+toolNames[i+1]);
   let info=end?(finished()?"看看你写过的代码。":g.world===worlds.length?"验收后，点「征服宇宙」。":ready()?"项目已验收，可以交付。":"完成项目后前往下一站。"):
-    "+"+fmt(dps(i+1,1))+" DPS \u00b7 +"+fmt(output(i+1))+" \u5143/\u79d2";
+    "+"+fmt(perSecond(dps(i+1,1)))+" DPS \u00b7 +"+fmt(perSecond(output(i+1)))+" \u5143/\u79d2";
   if(!rankReady())info=toolNames[i]+" \u8fd8\u9700\u5347 "+(minRank(i)-countAt(i))+" \u7ea7";
   if(!end)info+=" \u00b7 "+projects[i+1][1]+" \u6a21\u578b \u00b7 "+agentSkills[i+1].split(" \u00b7 ")[0];
   const cap=prepLimit(g.world);
@@ -264,7 +265,10 @@ function bindLab(){
     if(specialized(0))g.clients=Math.min(6,g.clients+1);
     if(g.tier===9){
       g.launched=true;
-      if(g.world===worlds.length)g.victory=true;
+      if(g.world===worlds.length){
+        g.victory=true;
+        g.earlyRebirth=false;
+      }
       else{
         g.world++;
         g.warps=g.tickets=g.treeRuns=0;
@@ -279,7 +283,7 @@ function bindLab(){
       currentTab="agents";
       g["start"+g.tier]=2+g.clicks+g.bonus+g.worked;
       g.done=g.charge=0;
-      notify(delegating()&&g.tier===5?"DeepPeek Harness \u5df2\u63a5\u624b\u3002\u4f60\u53ea\u7ba1\u53d1\u201c\u7ee7\u7eed\u201d\u3002":toolNames[g.tier]+" \u5df2\u5c31\u7eea");
+      notify(canEarlyRebirth()?"Klaude 已就位 · 现可首次转生":delegating()&&g.tier===5?"DeepPeek Harness \u5df2\u63a5\u624b\u3002\u4f60\u53ea\u7ba1\u53d1\u201c\u7ee7\u7eed\u201d\u3002":toolNames[g.tier]+" \u5df2\u5c31\u7eea");
     }
     if(!finished()){
       if(g.tier===9){
