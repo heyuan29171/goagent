@@ -209,7 +209,7 @@ function updateBadges(){
   const agents=g.agent&&net.some((_,i)=>participating(i)&&countAt(i)>0&&countAt(i)<40&&g.cash>=upgradeCost(i));
   const abilities=perks.some(affordable);
   const projectHint=!g.agent?"":!$("acquire").disabled?"项目可交付":ticketsReady()?"可交付工单":
-    plans.some(([key])=>planAvailable(key))?"有蓝图可建设":"";
+    plans.some(([key])=>planAvailable(key))?"有蓝图可建设":pendingIncidents()?"可排查项目问题":"";
   const fuel=g.agent&&(canTune()||sources.some(canBuySource));
   for(const [id,on] of Object.entries({shopTab:shop,agentsTab:agents,abilitiesTab:abilities,fuelTab:fuel,
       shopLink:shop,deskLink:fuel,labLink:agents,skillLink:abilities,projectLink:!!projectHint})){

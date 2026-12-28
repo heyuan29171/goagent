@@ -79,12 +79,12 @@ const mentorNotes=[
 ];
 const senior=i=>countAt(i)>=30&&specialized(i);
 const thoughtPermille=(manual,trained=senior(5))=>(manual?16:10)+(trained?2:0);
-function reasoningStep(steps=1){
+function reasoningStep(steps=1,manual=steps===1){
   if(!specialized(5)||ready()||g.reasonSteps>=50)return;
   const prev=Math.floor(g.reasonSteps/10);
   g.reasonSteps=Math.min(50,g.reasonSteps+steps);
   if(Math.floor(g.reasonSteps/10)>prev){
-    advance(Math.floor(target(g.tier)/1000*thoughtPermille(steps===1)));
+    advance(Math.floor(target(g.tier)/1000*thoughtPermille(manual)));
     if(steps===1)notify("\u63a8\u7406\u5b8c\u6210 \u00b7 \u9879\u76ee +"+fmt(thoughtPermille(true)/10)+"% \u00b7 \u5269 "+(5-Math.floor(g.reasonSteps/10))+" \u6b21");
   }
 }
@@ -93,6 +93,7 @@ function roleText(p){
   const i=p.tool;
   if(p.rank===1){
     const note=mentorNotes[i];
+    if(p.key==="reason"&&g.tier===9)return "每发 10 次「继续」或手动排障成功一次，额外推进 "+fmt(thoughtPermille(true)/10)+"%。托管每工作 180 秒推进 "+fmt(thoughtPermille(false)/10)+"%。三种方式每关共用 5 次。";
     return p.text+(note?" "+(countAt(i)>=30?"Lv.30":"升至 Lv.30")+" · "+note+"。":"");
   }
   const n=Math.max(2,bands(i));

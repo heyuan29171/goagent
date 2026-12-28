@@ -38,29 +38,63 @@ function trainModel(id){
 }
 const rebirthQuestion="\u672c\u8f6e\u8d44\u91d1\u3001Token\u3001\u56e2\u961f\u3001\u9879\u76ee\u548c\u4ee3\u7801\u5c06\u6e05\u7a7a\u3002\u4fdd\u7559\u5df2\u90e8\u7f72\u6a21\u578b\u3001\u672a\u7528\u6837\u672c\u548c\u52a8\u753b\u8bbe\u7f6e\u3002";
 let rebirthPending=false,rebirthError="";
-function askRebirth(){
-  // A WebView can suppress window.confirm entirely. Keep cancel as the default action.
+// Some embedded browsers allow dialogs but block form submissions, including method="dialog".
+// A decision is a local button action. Dismissal never authorizes a destructive operation.
+function askDecision(id,title,message,action){
+  if(document.querySelector("dialog.decision"))return Promise.resolve(false);
   const check=document.createElement("dialog");
-  check.id="rebirthCheck";
-  check.setAttribute("aria-labelledby","rebirthTitle");
-  check.setAttribute("aria-describedby","rebirthWarning");
-  check.innerHTML='<h2 id="rebirthTitle">\u542f\u52a8\u4e0b\u4e00\u5b87\u5b99\uff1f</h2><p class="guide" id="rebirthWarning"></p>'+
-    '<form method="dialog"><article><button id="cancelRebirth" value="cancel" autofocus>\u53d6\u6d88</button>'+
-    '<button id="confirmRebirth" value="confirm">\u786e\u8ba4\u8f6c\u751f</button></article></form>';
-  check.querySelector("p").textContent=rebirthQuestion;
-  document.body.append(check);
-  return new Promise(resolve=>{
-    // Ignore the second tap of a double-tap, including short landscape screens.
-    const accept=check.querySelector("#confirmRebirth");
+  check.id=id+"Check";
+  check.className="decision";
+  check.setAttribute("aria-labelledby",id+"Title");
+  check.setAttribute("aria-describedby",id+"Warning");
+  const heading=document.createElement("h2"),warning=document.createElement("p");
+  heading.id=id+"Title";
+  heading.textContent=title;
+  warning.id=id+"Warning";
+  warning.textContent=message;
+  const actions=document.createElement("div");
+  const cancel=document.createElement("button"),accept=document.createElement("button");
+  cancel.type=accept.type="button";
+  const suffix=id[0].toUpperCase()+id.slice(1);
+  cancel.id="cancel"+suffix;
+  cancel.autofocus=true;
+  cancel.textContent=action?"取消":"知道了";
+  actions.append(cancel);
+  if(action){
+    accept.id="confirm"+suffix;
+    accept.textContent=action;
     accept.disabled=true;
-    const guard=setTimeout(()=>{accept.disabled=false},350);
-    check.onclose=()=>{
+    actions.append(accept);
+  }
+  check.append(heading,warning,actions);
+  document.body.append(check);
+  return new Promise((resolve,reject)=>{
+    let settled=false,guard;
+    function finish(yes){
+      if(settled)return;
+      settled=true;
       clearTimeout(guard);
+      check.onclose=check.oncancel=null;
+      if(check.open)check.close();
       check.remove();
-      resolve(check.returnValue==="confirm");
-    };
-    check.showModal();
+      resolve(yes);
+    }
+    cancel.onclick=()=>finish(false);
+    accept.onclick=()=>{if(check.open&&!accept.disabled)finish(true)};
+    check.oncancel=e=>{e.preventDefault();finish(false)};
+    check.onclose=()=>finish(false);
+    try{
+      check.showModal();
+      // Let a trailing tap on the opener pass before enabling the destructive button.
+      if(action)guard=setTimeout(()=>{accept.disabled=false},350);
+    }catch(error){
+      check.remove();
+      reject(error);
+    }
   });
+}
+function askRebirth(){
+  return askDecision("rebirth","启动第 "+(g.epoch+2)+" 宇宙？",rebirthQuestion,"确认转生");
 }
 async function rebirth(){
   if(rebirthPending||!finished()||g.epoch>=6||g.training)return;
@@ -68,7 +102,7 @@ async function rebirth(){
   rebirthPending=true;
   rebirthError="";
   try{
-    const confirmed=await (host?host.confirmRebirth(rebirthQuestion):askRebirth());
+    const confirmed=await askRebirth();
     if(!confirmed||g!==old||!finished()||g.training)return;
     const fresh={...initial,epoch:g.epoch+1,reduced:g.reduced,lastModel:g.lastModel,savedAt:Date.now()};
     for(const [key] of branches)fresh[key]=g[key];
@@ -82,7 +116,7 @@ async function rebirth(){
   }catch{
     rebirthError="\u8f6c\u751f\u672a\u5b8c\u6210\uff0c\u5df2\u4fdd\u7559\u672c\u8f6e\u8fdb\u5ea6\u3002\u8bf7\u68c0\u67e5\u672c\u673a\u5b58\u50a8\u7a7a\u95f4\u540e\u91cd\u8bd5\u3002";
     renderResearch();
-    if(host)await host.reportFailure();
+    if(host)await askDecision("storage","存档写入失败",rebirthError);
     return;
   }finally{
     rebirthPending=false;

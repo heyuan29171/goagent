@@ -31,7 +31,10 @@ const ready = () => g.done >= target(g.tier);
 // Only actual productive ticks after completion may pre-build the next project.
 const prepLimit=world=>world>0&&world<worlds.length?target(9,world+1)/100*6:0;
 function workProgress(rate,seconds=1){
-  if(!ready())return advance(rate*seconds);
+  if(!ready()){
+    if(rate>0)chargeIncidents(seconds);
+    return advance(rate*seconds);
+  }
   const cap=prepLimit(g.world);
   if(cap&&g.prep<cap)g.prep+=Math.min(cap-g.prep,rate*seconds);
 }
@@ -110,6 +113,7 @@ function projectHint(shortage){
   }
   if(shortage>0)return "每秒还差 "+shortage+" Token。升级产线，或先手动买一包。";
   if(!rankReady())return toolNames[i]+" 还差 "+(minRank(i)-countAt(i))+" 级。攒够 "+fmt(upgradeCost(i))+" 元就能再升一级。";
+  if(!g.world&&pendingIncidents())return "点选项目里的问题环节，或发「继续」让 Klaude 代查。";
   if(!g.world)return "升级 Agent 或在专精卡查看触发方式。";
   if(g.tech<10)return g.tech<trainingLimit()?"到 Token 来源页用产线结余微调，本站可升至 Lv."+trainingLimit()+"。":"本关微调已完成。下一关再开放两级，满级后开启跃迁和工单。";
   if(g.tickets>=18)return "本站工单已交完，进度到 "+reviewPercent()+"% 即可验收。";
@@ -278,6 +282,10 @@ function bindLab(){
       notify(delegating()&&g.tier===5?"DeepPeek Harness \u5df2\u63a5\u624b\u3002\u4f60\u53ea\u7ba1\u53d1\u201c\u7ee7\u7eed\u201d\u3002":toolNames[g.tier]+" \u5df2\u5c31\u7eea");
     }
     if(!finished()){
+      if(g.tier===9){
+        g.incidentCharge=Math.max(incidentPeriod,g.incidentCharge);
+        g.incidentNo=g.incidentTaps=0;
+      }
       g.contextUsed=contextLimit()?Math.floor(g.contextTokens/12000):0;
       g.contextTokens=0;
       if(g.contextUsed)advance(target(g.tier)/100*g.contextUsed);

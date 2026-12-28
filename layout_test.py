@@ -35,10 +35,11 @@ MEASURE="""([tab,scenario])=>{
     if(fresh){cash=Number(cash)%15;stock=paid=compiles=0}
     g.cash=BigInt(cash);g.free=Math.min(stock,capacity());g.tokens=paid;
     g.done=Math.floor(target(g.tier)/100*(finishedStage?100:pct));g.prep=Math.floor(prepLimit(g.world)*pct/100);g.charge=cycle;g.cycle=cycle;g.compiles=compiles;
+    if(late){g.incidentNo=pct;g.incidentCharge=(compiles*37)%271;g.incidentTaps=g.incidentCharge<90?0:cycle%10;}
     g.contextTokens=Math.min(108000,stock);g.worked=stock*111111;
     recent.length=0;recent.push({time:0,amount:g.cash});draw();
     if(fresh)for(const id of ['cash','speed','rate'])$(id).textContent=stress;
-    const ids=['.stats','.stats > div svg','.stats>div b','#cash','#rate','#speed','#code','#supply','#supplyLink','#quickCode','#dock','#guideBox','#lab','.progressRow','#nextAction','#actionGo','#acquire','#plan-relay','#planStatus','#prepHint','#cloudInfo','#cloudDetail','#burst','#warp','#toolState','#views','#localBatch','#balance','#researchInfo','#assist','#capacity','#pack','#train','#tuneHint','#tuneEffect','#tuneSource','#agent','#plugin','#ai','footer','#roster article','#roster article > button','#perks article','#perks article > button','#sources article','#sources article > button'];
+    const ids=['.stats','.stats > div svg','.stats>div b','#cash','#rate','#speed','#code','#supply','#supplyLink','#quickCode','#dock','#guideBox','#lab','.progressRow','#incident','#incident button','#caseHint','#caseResult','#nextAction','#actionGo','#acquire','#plan-relay','#planStatus','#prepHint','#cloudInfo','#cloudDetail','#burst','#warp','#toolState','#views','#localBatch','#balance','#researchInfo','#assist','#capacity','#pack','#train','#tuneHint','#tuneEffect','#tuneSource','#agent','#plugin','#ai','footer','#roster article','#roster article > button','#perks article','#perks article > button','#sources article','#sources article > button'];
     for(const selector of ids){
       let n=0;
       for(const el of document.querySelectorAll(selector)){

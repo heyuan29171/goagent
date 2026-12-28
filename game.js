@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const saveKey = "goagent.v1";
 const host=typeof gameHost==="undefined"?null:gameHost;
-const initial = {...modelDefaults,prep:0,relay:0,incremental:0,mesh:0,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
+const initial = {...modelDefaults,incidentCharge:incidentPeriod,incidentNo:0,incidentTaps:0,prep:0,relay:0,incremental:0,mesh:0,cash:0n,level:0,ai:false,agent:false,tokens:0,worked:0,
   continues:0,version:12,cloud:true,cycle:0,tickets:0,clients:0,treeRuns:0,legacyPlans:0,contextTokens:0,contextUsed:0,compiles:0,programFrom:11,progress:0,clicks:0,bonus:0,reduced:false,solo:false,reasonSteps:0,
   tier:0,done:0,charge:0,idle:false,launched:false,restored:0,
   factory:0,free:0,tech:0,world:0,victory:false,bank:0,savedAt:0,awayPart:0,warps:0};
@@ -86,6 +86,10 @@ try {
     if(data.prep&&data.world<worlds.length)data.prep=migrate(data.prep,data.world+1);
   }
   data.version=12;
+  // Older saves get the same first case as a newly unlocked Klaude.
+  if(!Number.isSafeInteger(data.incidentCharge)||data.incidentCharge<0||data.incidentCharge>incidentCap)data.incidentCharge=incidentPeriod;
+  if(!Number.isSafeInteger(data.incidentNo)||data.incidentNo<0||data.incidentNo>=Number.MAX_SAFE_INTEGER)data.incidentNo=0;
+  if(!Number.isSafeInteger(data.incidentTaps)||data.incidentTaps<0||data.incidentTaps>=incidentPrompts||data.incidentCharge<incidentPeriod)data.incidentTaps=0;
   if(!Number.isSafeInteger(data.prep)||data.prep<0||!data.world||data.world>=worlds.length||
      data.done<target(9,data.world)||data.prep>prepLimit(data.world))data.prep=0;
   for(const [key] of plans)if(!Number.isInteger(data[key])||data[key]<0||data[key]>14)data[key]=0;
@@ -315,6 +319,7 @@ function manualAction(e){
   const eventTokens=g.keys+(extra?5*g.cache:0);
   const gained=earnTokens((eventTokens?eventTokens*promptScale():0)+(extra&&specialized(1)?15:0));
   if(delegating())reasoningStep();
+  if(g.tier===9)delegateIncident();
   if(gained)float("+"+gained+" T",28,42);
   if(extra&&!g.idle)advance(power(g.tier)*(g.tier>=3?2:1));
   const rate=clickPay();
@@ -352,10 +357,9 @@ $("settings").onclick=()=>{
 };
 $("motion").onchange=e=>{g.reduced=e.target.checked;draw()};
 $("close").onclick=()=>$("modal").close();
-$("restart").onclick=()=>{
-  if(host)return host.confirmRestart(restartGame);
-  if(g.epoch)return confirm("\u6e05\u7a7a\u5168\u90e8\u8fdb\u5ea6\uff0c\u5305\u62ec\u8f6c\u751f\u548c\u81ea\u7814\u6a21\u578b\uff1f")&&restartGame();
-  if(confirm("\u6e05\u7a7a\u5f53\u524d\u8fdb\u5ea6\uff0c\u4ece\u7b2c\u4e00\u884c\u4ee3\u7801\u91cd\u65b0\u5f00\u59cb\uff1f"))restartGame();
+$("restart").onclick=async()=>{
+  const warning=g.epoch?"清空全部进度，包括转生和自研等级？":"清空当前进度，从第一行代码重新开始？";
+  if(await askDecision("reset","重新开始？",warning,"确定重开"))restartGame();
 };
 function restartGame(reborn=false){
   stopNavigation();

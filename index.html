@@ -66,6 +66,17 @@
 <div class="inside">
 <p id="brief"></p>
 <progress id="bar"></progress><div class="progressRow"><small id="steps"></small><small id="eta"></small></div>
+<div id="incident" hidden role="group" aria-labelledby="caseQuestion">
+  <div class="caseHead"><b>项目排障</b><small id="caseStock"></small></div>
+  <div class="caseHead"><span id="caseQuestion"></span><b id="caseReward"></b></div>
+  <div class="caseButtons">
+    <button id="case0" type="button"><span></span><b></b></button>
+    <button id="case1" type="button"><span></span><b></b></button>
+    <button id="case2" type="button"><span></span><b></b></button>
+  </div>
+  <small id="caseHint"></small>
+  <small id="caseResult" role="status"></small>
+</div>
 <div id="nextAction" hidden><span id="actionInfo"></span><button id="actionGo"></button></div>
 <div class="offerRow"><div><h3 id="offer"></h3><p id="upgradeInfo"></p></div><button id="acquire"></button></div>
 <div id="prepPanel" hidden>

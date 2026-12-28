@@ -402,10 +402,18 @@ for(const ticks of [49,50,51,59,60,61,100,179,180,181,601,3500,15000]){
   // Isolate manual bonuses from any timer armed by source purchases above.
   sim.resetClock(Infinity);
   for(let i=0;i<10;i++)g['rank'+i]=4;
-  for(let n=0;n<90;n++){now+=50;nodes.code.onclick({});}
+  // No elapsed game time. The first ten prompts spend exactly the starting
+  // case. The next eighty must not grant any more cases or reasoning uses.
+  const initialCase=Math.min(14*crewStats().work,Math.floor(goal/1000*4));
+  for(let n=0;n<10;n++){now+=50;nodes.code.onclick({});}
+  assert.equal(g.incidentNo,1);
+  assert.equal(g.incidentCharge,0);
+  assert.equal(g.done,Math.floor(goal/100*1.6)+initialCase);
+  for(let n=10;n<90;n++){now+=50;nodes.code.onclick({});}
   assert.equal(g.free,450);
   assert.equal(g.reasonSteps,50);
-  assert.equal(g.done,5*Math.floor(goal/100*1.6));
+  assert.equal(g.incidentNo,1);
+  assert.equal(g.done-initialCase,5*Math.floor(goal/100*1.6));
   const before=g.done;
   for(let j=0;j<3;j++)nodes.burst.onclick();
   assert.equal(g.done-before,7.5*crewStats().work);

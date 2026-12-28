@@ -31,7 +31,7 @@ earnTokens=amount=>{
   }
   return gain;
 };
-return {netFiveSeconds,pack,tokenReserve,capacity,plans,buildPlan,planTotal,sources,perks,prerequisite,target,reviewPercent,cloudQuote,batchQuote,trainingPrice,workTick,warpLimit,contextLimit,canaryPercent,autoBatchSize,shardPercent,libraryPermille,retrySeconds,
+return {incidentQuote,resolveIncident,incidentCase,netFiveSeconds,pack,tokenReserve,capacity,plans,buildPlan,planTotal,sources,perks,prerequisite,target,reviewPercent,cloudQuote,batchQuote,trainingPrice,workTick,warpLimit,contextLimit,canaryPercent,autoBatchSize,shardPercent,libraryPermille,retrySeconds,
   loadState:(s,key)=>{paidRole=key;return g={...s}},manualAction,crewStats,production,ready,rankReady,fee,packSize,
   affordable,buyAbility,canBuySource,buySource,upgrade,upgradeCost,participating,
   minRank,canTune,tune,finished,stage,quote,tick,settleAway,trainModel,samples,studyTime,
@@ -118,6 +118,7 @@ function play(mode,omit='',record=false){
     }
     if(sim.production()<sim.crewStats().people&&g.free+g.tokens<sim.crewStats().people&&g.cash>=sim.packSize())press('pack');
     while(g.tech<mode.tech&&sim.tune()){mark('train');event('train')}
+    if(mode.onVisit)mode.onVisit(g);
     for(let i=g.tier;i>=0;i--){
       if(!sim.participating(i))continue;
       const cap=omit==='rank'+i?sim.minRank(i):40;
@@ -176,7 +177,7 @@ const profiles=[
   {name:'awayFromKeyboard',town:60,space:300,taps:0,tech:10}
 ];
 if(require.main!==module){
-  module.exports={profiles,sim,play};
+  module.exports={profiles,sim,play,nodes,seconds:()=>now/1000};
 }else if(process.argv.includes('--plans')){
   for(const mode of profiles){
     for(const first of [undefined,'relay','incremental','mesh']){
